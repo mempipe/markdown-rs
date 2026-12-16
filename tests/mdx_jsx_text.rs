@@ -1325,3 +1325,29 @@ fn mdx_jsx_text_complete() -> Result<(), message::Message> {
 
     Ok(())
 }
+
+#[test]
+fn unterminated_entity_at_end_of_jsx_attribute() {
+    for raw in ["&foo", "&#42", "&#x2a"] {
+        let source = format!("<a b='{}' />.", raw);
+        let tree = to_mdast(&source, &ParseOptions::mdx()).unwrap();
+        match &tree.children().unwrap()[0].children().unwrap()[0] {
+            Node::MdxJsxTextElement(element) => assert_eq!(
+                element.attributes,
+                vec![AttributeContent::Property(MdxJsxAttribute {
+                    name: "b".into(),
+                    value: Some(AttributeValue::Literal(raw.into())),
+                })]
+            ),
+            _ => panic!("expected an inline JSX element"),
+        }
+    }
+}
+
+#[test]
+fn unfinished_inline_jsx_in_heading_reports_mismatch() {
+    for source in ["<>[\n=", "# <>text #"] {
+        let error = to_mdast(source, &ParseOptions::mdx()).unwrap_err();
+        assert_eq!(*error.rule_id, "end-tag-mismatch");
+    }
+}

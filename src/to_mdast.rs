@@ -1322,7 +1322,8 @@ fn on_exit_heading_atx_sequence(context: &mut CompileContext) {
             node.depth = depth;
         }
     } else {
-        unreachable!("expected heading on stack");
+        // An unclosed inline JSX tag is diagnosed when the heading exits.
+        debug_assert!(matches!(context.tail_mut(), Node::MdxJsxTextElement(_)));
     }
 }
 
@@ -1347,7 +1348,8 @@ fn on_exit_heading_setext_underline_sequence(context: &mut CompileContext) {
     if let Node::Heading(node) = context.tail_mut() {
         node.depth = depth;
     } else {
-        unreachable!("expected heading on stack");
+        // An unclosed inline JSX tag is diagnosed when the heading exits.
+        debug_assert!(matches!(context.tail_mut(), Node::MdxJsxTextElement(_)));
     }
 }
 
