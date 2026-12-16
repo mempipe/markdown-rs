@@ -291,6 +291,8 @@ The following bash scripts are useful when working on this project:
   cargo install cargo-fuzz
   cargo install honggfuzz
   cargo +nightly fuzz run markdown_libfuzz
+  # Compare full and incremental trees after parsing, editing and undoing.
+  cargo fuzz run --sanitizer none markdown_incremental -- -runs=200000 -max_len=512
   cargo hfuzz run markdown_honggfuzz
   ```
 
