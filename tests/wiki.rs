@@ -11,8 +11,7 @@
 
 use markdown::{
     mdast::{Node, Paragraph, Root, Text, WikiEmbed, WikiLink},
-    message,
-    to_html_with_options,
+    message, to_html_with_options,
     unist::Position,
     Constructs, Options, ParseOptions,
 };
