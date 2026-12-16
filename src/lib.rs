@@ -37,6 +37,7 @@ extern crate alloc;
 mod configuration;
 mod construct;
 mod event;
+mod incremental;
 mod parser;
 mod resolve;
 mod state;
@@ -70,6 +71,7 @@ pub use util::mdx::{
 };
 
 pub use configuration::{CompileOptions, Constructs, Options, ParseOptions};
+pub use incremental::{IncrementalParser, Reparse};
 
 use alloc::string::String;
 
