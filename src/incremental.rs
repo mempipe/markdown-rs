@@ -52,7 +52,7 @@ impl IncrementalParser {
     }
 
     /// Parse the new source, retaining unaffected blocks and their positions
-    /// for same-line-count edits in a single blank-line-separated block.
+    /// for edits within a single blank-line-separated block.
     /// Definitions, MDX, structural changes and ambiguous block boundaries
     /// use the full parser. Suffix offsets are adjusted in place, so work
     /// still depends on document size even when only one block is parsed.
@@ -62,14 +62,32 @@ impl IncrementalParser {
     /// Returns the same errors as [`to_mdast`]. Failed parses leave the last
     /// successful document intact.
     pub fn parse(&mut self, value: &str) -> Result<&Node, message::Message> {
+        self.parse_with_change(value).map(|(tree, _)| tree)
+    }
+
+    /// Return the tree and the index of the single replaced top-level block,
+    /// including changes to the blank lines following it. A full parse or
+    /// unchanged input has no such index.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as [`Self::parse`].
+    pub fn parse_with_change(
+        &mut self,
+        value: &str,
+    ) -> Result<(&Node, Option<usize>), message::Message> {
         let mut work = Reparse::Full;
+        let mut changed = None;
         if let Some((old, tree)) = &mut self.previous {
             if self.reusable && old == value {
                 work = Reparse::Unchanged;
-            } else if self.reusable && replace_block(old, value, tree, &self.options) {
-                old.clear();
-                old.push_str(value);
-                work = Reparse::Block;
+            } else if self.reusable {
+                changed = replace_block(old, value, tree, &self.options);
+                if changed.is_some() {
+                    old.clear();
+                    old.push_str(value);
+                    work = Reparse::Block;
+                }
             }
         }
         if work == Reparse::Full {
@@ -98,7 +116,7 @@ impl IncrementalParser {
             self.previous = Some((String::from(value), root));
         }
         self.last = work;
-        Ok(&self.previous.as_ref().unwrap().1)
+        Ok((&self.previous.as_ref().unwrap().1, changed))
     }
 }
 
@@ -117,13 +135,13 @@ fn has_definitions(root: &Node) -> bool {
 
 // Offsets are absolute throughout mdast. Suffix blocks start on later
 // lines, so their columns never change. Walk iteratively for nested lists.
-fn shift(nodes: &mut [Node], old_base: usize, new_base: usize, lines: usize) {
+fn shift(nodes: &mut [Node], old_base: usize, new_base: usize, old_line: usize, new_line: usize) {
     let mut stack: Vec<_> = nodes.iter_mut().collect();
     while let Some(node) = stack.pop() {
         if let Some(p) = node.position_mut() {
             for point in [&mut p.start, &mut p.end] {
                 point.offset = point.offset - old_base + new_base;
-                point.line += lines;
+                point.line = point.line - old_line + new_line;
             }
         }
         if let Some(children) = node.children_mut() {
@@ -150,10 +168,10 @@ fn simple_list(node: &Node) -> bool {
     }
 }
 
-fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) -> bool {
+fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) -> Option<usize> {
     let root = match tree {
         Node::Root(root) => root,
-        _ => return false,
+        _ => return None,
     };
     let prefix = old
         .bytes()
@@ -163,10 +181,53 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
     let index = root
         .children
         .partition_point(|node| node.position().unwrap().end.offset < prefix);
-    let original = match root.children.get(index) {
-        Some(node) => node,
-        None => return false,
+    // Common prefixes include matching LFs. When Enter extends a blank
+    // separator the first difference is at the next block or EOF.
+    let gap = if matches!(root.children.last(), Some(n) if n.position().unwrap().end.offset == prefix)
+    {
+        root.children.len()
+    } else {
+        index
     };
+    if gap > 0 && old.len() != new.len() {
+        let index = gap;
+        let prev = &root.children[index - 1];
+        let end = &prev.position()?.end;
+        let next = root
+            .children
+            .get(index)
+            .map_or(old.len(), |n| n.position().unwrap().start.offset);
+        let tail = &old[next..];
+        if matches!(prev, Node::Paragraph(_) | Node::Heading(_))
+            && prefix <= next
+            && new.ends_with(tail)
+            && new.len() - tail.len() >= end.offset
+        {
+            let limit = new.len() - tail.len();
+            let left = &old[end.offset..next];
+            let right = &new[end.offset..limit];
+            if (tail.is_empty() || (left.len() >= 2 && right.len() >= 2))
+                && left.bytes().chain(right.bytes()).all(|b| b == b'\n')
+            {
+                let column = end.column;
+                shift(
+                    &mut root.children[index..],
+                    next,
+                    limit,
+                    left.len(),
+                    right.len(),
+                );
+                let doc = &mut root.position.as_mut().unwrap().end;
+                doc.offset = new.len();
+                doc.line = doc.line - left.len() + right.len();
+                if tail.is_empty() {
+                    doc.column = if right.is_empty() { column } else { 1 };
+                }
+                return Some(index - 1);
+            }
+        }
+    }
+    let original = root.children.get(index)?;
     let p = original.position().unwrap();
     let (start, end) = (p.start.offset, p.end.offset);
     let suffix = &old[end..];
@@ -177,7 +238,7 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
         || !new.ends_with(suffix)
         || new.len() - suffix.len() <= start
     {
-        return false;
+        return None;
     }
     let next_end = new.len() - suffix.len();
     let before = &old[start..end];
@@ -186,14 +247,15 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
     // or turn a line break into part of another construct.
     if after.starts_with([' ', '\t', '\u{feff}'])
         || after.contains('\r')
-        || before.lines().count() != after.lines().count()
+        || (!matches!(original, Node::Paragraph(_))
+            && before.lines().count() != after.lines().count())
         || before.ends_with('\n')
         || after.ends_with('\n')
         || (start == 0
             && options.constructs.frontmatter
             && (after.starts_with("---") || after.starts_with("+++")))
     {
-        return false;
+        return None;
     }
     match original {
         Node::Paragraph(_) | Node::Heading(_) | Node::Table(_) | Node::Blockquote(_) => {}
@@ -205,14 +267,14 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
                 || after.split_whitespace().next() != Some(marker)
                 || suffix.trim_start_matches('\n').starts_with([' ', '\t'])
             {
-                return false;
+                return None;
             }
         }
         Node::Code(_) => {
             // Both fence lines must survive. An inserted early closer is
             // detected by the extent and single-child checks below.
             if !before.starts_with("```") && !before.starts_with("~~~") {
-                return false;
+                return None;
             }
             let opener = before.lines().next().unwrap();
             let closer = before.lines().last().unwrap();
@@ -224,10 +286,10 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
                 || closer.len() < width
                 || !closer.bytes().all(|b| b == fence)
             {
-                return false;
+                return None;
             }
         }
-        _ => return false,
+        _ => return None,
     }
     // Preserve one leading LF so the local parser cannot treat a later
     // block as the start of the document (frontmatter, BOM). Include the
@@ -236,7 +298,7 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
     let limit = next_end + usize::from(!suffix.is_empty());
     let mut parsed = match to_mdast(&new[base..limit], options) {
         Ok(Node::Root(root)) if root.children.len() == 1 => root,
-        _ => return false,
+        _ => return None,
     };
     let mut node = parsed.children.pop().unwrap();
     let local = node.position().unwrap();
@@ -246,18 +308,27 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
         || !simple_list(&node)
         || has_definitions(&node)
     {
-        return false;
+        return None;
     }
     let lines = p.start.line - local.start.line;
-    shift(core::slice::from_mut(&mut node), 0, base, lines);
+    let old_line = p.end.line;
+    let new_line = local.end.line + lines;
+    shift(core::slice::from_mut(&mut node), 0, base, 0, lines);
     root.children[index] = node;
-    if next_end != end {
-        shift(&mut root.children[index + 1..], end, next_end, 0);
+    if next_end != end || old_line != new_line {
+        shift(
+            &mut root.children[index + 1..],
+            end,
+            next_end,
+            old_line,
+            new_line,
+        );
     }
     let document_end = &mut root.position.as_mut().unwrap().end;
     document_end.offset = new.len();
+    document_end.line = document_end.line - old_line + new_line;
     if suffix.is_empty() {
         document_end.column = parsed.position.unwrap().end.column;
     }
-    true
+    Some(index)
 }

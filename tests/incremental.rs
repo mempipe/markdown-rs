@@ -218,3 +218,26 @@ fn table_ends_before_container_with_unfinished_html_at_eof() {
         check(&mut parser, input);
     }
 }
+
+#[test]
+fn split_join_and_blank_lines_rebase_the_suffix() {
+    let mut parser = IncrementalParser::new(dialect());
+    for suffix in ["", "\n\n## After\n\n- **one**\n- two\n"] {
+        let text = |body: &str| format!("## Title\n\n{}{}", body, suffix);
+        let mut p = IncrementalParser::new(dialect());
+        for (i, body) in ["abc🌊", "a\nbc🌊", "abc🌊", "abc🌊\n", "abc🌊\n\n", "abc🌊"]
+            .iter()
+            .enumerate()
+        {
+            let s = text(body);
+            let (tree, change) = p.parse_with_change(&s).unwrap();
+            assert_eq!(tree, &to_mdast(&s, &dialect()).unwrap(), "{:?}", s);
+            if i > 0 {
+                assert_eq!(change, Some(1), "{:?}", s);
+            }
+        }
+    }
+    check(&mut parser, "abc\n\nother");
+    check(&mut parser, "a\n\nbc\n\nother");
+    assert_eq!(parser.last_reparse(), Reparse::Full);
+}
