@@ -108,6 +108,10 @@ fn whitespace_before_line_break_in_link_strings() {
 
 #[test]
 fn failed_frontmatter_probe_keeps_following_containers() {
+    let frontmatter = markdown::Options {
+        parse: dialect(),
+        ..markdown::Options::default()
+    };
     for marker in ["---", "+++"] {
         let input = format!("{}\n\nbody\n\n--\n\n>end", marker);
         let root = regression(&input);
@@ -115,6 +119,11 @@ fn failed_frontmatter_probe_keeps_following_containers() {
             root.children.last(),
             Some(markdown::mdast::Node::Blockquote(_))
         ));
+        assert_eq!(
+            markdown::to_html_with_options(&format!("\u{feff}{input}"), &frontmatter),
+            markdown::to_html_with_options(&input, &frontmatter),
+            "a byte order mark should not change the result"
+        );
     }
 }
 

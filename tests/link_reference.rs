@@ -14,6 +14,12 @@ fn link_reference() -> Result<(), message::Message> {
         "a line ending in a label normalizes to a space, not an empty string"
     );
 
+    assert_eq!(
+        to_html("[foobar]: /one\n[foo bar]: /two\n\n[foo bar]"),
+        "<p><a href=\"/two\">foo bar</a></p>",
+        "should keep the first space in a label"
+    );
+
     let danger = Options {
         compile: CompileOptions {
             allow_dangerous_html: true,

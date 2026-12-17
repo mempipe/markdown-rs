@@ -43,10 +43,11 @@ fn skip_opt_impl(events: &[Event], mut index: usize, names: &[Name], forward: bo
     while index < events.len() && names.contains(&events[index].name) && events[index].kind == open
     {
         let end = matching(events, index);
-        if !forward && end == 0 {
-            return 0;
-        }
-        index = if forward { end + 1 } else { end - 1 };
+        index = if forward {
+            end + 1
+        } else {
+            end.saturating_sub(1)
+        };
     }
     index
 }
