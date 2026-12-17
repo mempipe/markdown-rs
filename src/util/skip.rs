@@ -39,36 +39,42 @@ fn to_impl(events: &[Event], mut index: usize, names: &[Name], forward: bool) ->
 
 /// Skip past things.
 fn skip_opt_impl(events: &[Event], mut index: usize, names: &[Name], forward: bool) -> usize {
+    let mut balance = 0;
     let open = if forward { Kind::Enter } else { Kind::Exit };
-    while index < events.len() && names.contains(&events[index].name) && events[index].kind == open
-    {
-        let end = matching(events, index);
-        index = if forward {
-            end + 1
-        } else {
-            end.saturating_sub(1)
-        };
-    }
-    index
-}
 
-/// Find the opposite boundary of one event, even when the next sibling
-/// immediately follows with the same name.
-pub fn matching(events: &[Event], mut index: usize) -> usize {
-    let open = &events[index];
-    let mut balance = 1usize;
-    while balance > 0 {
-        index = if open.kind == Kind::Enter {
-            index + 1
-        } else {
-            index - 1
-        };
-        if events[index].kind == open.kind {
-            balance += 1;
-        } else {
-            balance -= 1;
+    while index < events.len() {
+        let current = &events[index].name;
+
+        if !names.contains(current) || events[index].kind != open {
+            break;
+        }
+
+        index = if forward { index + 1 } else { index - 1 };
+        balance += 1;
+
+        loop {
+            balance = if events[index].kind == open {
+                balance + 1
+            } else {
+                balance - 1
+            };
+
+            let next = if forward {
+                index + 1
+            } else if index > 0 {
+                index - 1
+            } else {
+                index
+            };
+
+            if events[index].name == *current && balance == 0 {
+                index = next;
+                break;
+            }
+
+            index = next;
         }
     }
-    debug_assert_eq!(events[index].name, open.name);
+
     index
 }
