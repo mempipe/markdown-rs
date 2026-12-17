@@ -188,3 +188,52 @@ fn table_ends_before_container_with_unfinished_html_at_eof() {
         assert!(matches!(children[1], Node::Blockquote(_) | Node::List(_)));
     }
 }
+
+#[test]
+fn email_in_image_title_or_address() {
+    use markdown::{mdast::Node, to_html_with_options, Options};
+    let gfm = Options::gfm();
+    for (input, url, title, html) in [
+        (
+            "![a](/u \"x\nfoo@example.com\")",
+            "/u",
+            Some("x\nfoo@example.com"),
+            "<p><img src=\"/u\" alt=\"a\" title=\"x\nfoo@example.com\" /></p>",
+        ),
+        (
+            "![a](/u \"foo@example.com\nbar\")",
+            "/u",
+            Some("foo@example.com\nbar"),
+            "<p><img src=\"/u\" alt=\"a\" title=\"foo@example.com\nbar\" /></p>",
+        ),
+        (
+            "![a](/u \"Q&amp;A foo@example.com\")",
+            "/u",
+            Some("Q&A foo@example.com"),
+            "<p><img src=\"/u\" alt=\"a\" title=\"Q&amp;A foo@example.com\" /></p>",
+        ),
+        (
+            "![a](/u \"say \\\"foo@example.com\\\"\")",
+            "/u",
+            Some("say \"foo@example.com\""),
+            "<p><img src=\"/u\" alt=\"a\" title=\"say &quot;foo@example.com&quot;\" /></p>",
+        ),
+        (
+            "![a](mailto:foo@example.com?a=1&amp;b=2)",
+            "mailto:foo@example.com?a=1&b=2",
+            None,
+            // `mailto:` is not a safe protocol for images.
+            "<p><img src=\"\" alt=\"a\" /></p>",
+        ),
+    ] {
+        assert_eq!(to_html_with_options(input, &gfm).unwrap(), html);
+        let tree = to_mdast(input, &gfm.parse).unwrap();
+        match &tree.children().unwrap()[0].children().unwrap()[0] {
+            Node::Image(image) => {
+                assert_eq!(image.url, url);
+                assert_eq!(image.title.as_deref(), title);
+            }
+            _ => panic!("expected an image in {input:?}"),
+        }
+    }
+}
