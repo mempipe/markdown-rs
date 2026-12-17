@@ -477,6 +477,13 @@ impl<'a> Tokenizer<'a> {
                     self.point.line += 1;
                     self.point.column = 1;
 
+                    // A tokenizer without an initial define_skip (notably the
+                    // document) still needs a slot for its first line. Otherwise
+                    // rewinding a failed multiline attempt skips future lines.
+                    if self.column_start.is_empty() {
+                        self.column_start
+                            .push((self.line_start.index, self.line_start.vs));
+                    }
                     if self.point.line - self.first_line + 1 > self.column_start.len() {
                         self.column_start.push((self.point.index, self.point.vs));
                     }

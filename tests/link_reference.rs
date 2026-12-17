@@ -8,6 +8,12 @@ use pretty_assertions::assert_eq;
 
 #[test]
 fn link_reference() -> Result<(), message::Message> {
+    assert_eq!(
+        to_html("[foobar]: /one\n[foo bar]: /two\n\n[foobar] [foo\nbar]"),
+        "<p><a href=\"/one\">foobar</a> <a href=\"/two\">foo\nbar</a></p>",
+        "a line ending in a label normalizes to a space, not an empty string"
+    );
+
     let danger = Options {
         compile: CompileOptions {
             allow_dangerous_html: true,

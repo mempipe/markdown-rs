@@ -427,8 +427,11 @@ pub fn flow_end(tokenizer: &mut Tokenizer) -> State {
         }
     }
 
-    // Reset “piercing”.
-    child.pierce = false;
+    // A pending construct (such as '<') can still backtrack during the
+    // final flush. It must see the container boundary for this line.
+    if tokenizer.current.is_some() {
+        child.pierce = false;
+    }
 
     if child.lazy
         && tokenizer.tokenize_state.document_lazy_accepting_before
@@ -483,6 +486,9 @@ fn exit_containers(tokenizer: &mut Tokenizer, phase: &Phase) -> Result<(), messa
             .unwrap_or(State::Next(StateName::FlowStart));
 
         child.flush(state, false)?;
+        // In Phase::After the next line has already been tokenized. Its
+        // paragraph must retain the normal interruption rules.
+        child.interrupt = false;
     }
 
     if !stack_close.is_empty() {
@@ -526,8 +532,6 @@ fn exit_containers(tokenizer: &mut Tokenizer, phase: &Phase) -> Result<(), messa
         );
         tokenizer.tokenize_state.document_exits[index] = Some(exits);
     }
-
-    child.interrupt = false;
 
     Ok(())
 }

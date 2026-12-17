@@ -186,6 +186,7 @@ pub fn after(tokenizer: &mut Tokenizer) -> State {
 pub fn resolve(tokenizer: &mut Tokenizer) -> Option<Subresult> {
     let mut enter = skip::to(&tokenizer.events, 0, &[Name::HeadingSetextUnderline]);
 
+    let mut moved = None;
     while enter < tokenizer.events.len() {
         let exit = skip::to(
             &tokenizer.events,
@@ -207,6 +208,13 @@ pub fn resolve(tokenizer: &mut Tokenizer) -> Option<Subresult> {
                 paragraph_exit_before - 1,
                 &[Name::Paragraph],
             );
+
+            // A previous underline may have become the start of this
+            // paragraph. Its old opening is still queued for removal.
+            let paragraph_enter = match moved.take() {
+                Some((old, new)) if old == paragraph_enter => new,
+                _ => paragraph_enter,
+            };
 
             // Change types of Enter:Paragraph, Exit:Paragraph.
             tokenizer.events[paragraph_enter].name = Name::HeadingSetextText;
@@ -241,6 +249,7 @@ pub fn resolve(tokenizer: &mut Tokenizer) -> Option<Subresult> {
                 tokenizer.events[exit + 4].link.as_mut().unwrap().previous = Some(exit + 1);
                 // Remove *including* HeadingSetextUnderline:Exit, until the line ending.
                 tokenizer.map.add(enter + 1, exit - enter, vec![]);
+                moved = Some((exit + 3, enter));
                 // Remove old Paragraph:Enter.
                 tokenizer.map.add(exit + 3, 1, vec![]);
             } else {
