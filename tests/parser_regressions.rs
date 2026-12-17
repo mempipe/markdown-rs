@@ -133,6 +133,22 @@ fn ordered_marker_after_paragraph_after_list() {
 }
 
 #[test]
+fn ordered_marker_at_start_of_new_item() {
+    for (input, expected) in [
+        (
+            "p\n- 3. x",
+            "<p>p</p>\n<ul>\n<li>\n<ol start=\"3\">\n<li>x</li>\n</ol>\n</li>\n</ul>",
+        ),
+        (
+            ">     c\np\n- 3. x",
+            "<blockquote>\n<pre><code>c\n</code></pre>\n</blockquote>\n<p>p</p>\n<ul>\n<li>\n<ol start=\"3\">\n<li>x</li>\n</ol>\n</li>\n</ul>",
+        ),
+    ] {
+        assert_eq!(markdown::to_html(input), expected, "{input:?}");
+    }
+}
+
+#[test]
 fn table_ends_before_container_with_unfinished_html_at_eof() {
     use markdown::mdast::Node;
     for input in ["o\n-:\n><", "o\n-:\nx\n> ><", "o\n-:\n- <"] {

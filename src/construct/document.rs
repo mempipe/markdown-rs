@@ -273,12 +273,10 @@ pub fn container_new_after(tokenizer: &mut Tokenizer) -> State {
     }
 
     // We are “piercing” into the flow with a new container.
-    tokenizer
-        .tokenize_state
-        .document_child
-        .as_mut()
-        .unwrap()
-        .pierce = true;
+    // Only the container itself can interrupt: its content starts fresh.
+    let child = tokenizer.tokenize_state.document_child.as_mut().unwrap();
+    child.pierce = true;
+    child.interrupt = false;
 
     tokenizer
         .tokenize_state
