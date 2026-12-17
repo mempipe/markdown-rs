@@ -224,3 +224,73 @@ fn final_newline_can_change_lazy_continuation() {
         check(&mut parser, &input);
     }
 }
+
+#[test]
+fn report_and_reuse_a_single_item() {
+    for (marker, indent) in [
+        ("- ", "  "),
+        ("1. ", "   "),
+        ("2) ", "   "),
+        ("* ", "  "),
+        ("+ ", "  "),
+    ] {
+        for gap in ["\n", "\n\n"] {
+            for suffix in ["", "\n", "\n\n> Next 🌊\n\nAfter"] {
+                let source = |a: &str, b: &str, c: &str| {
+                    format!(
+                        "# Tasks\n\n{0}{1}{2}{0}{3}{2}{0}{4}{5}",
+                        marker, a, gap, b, c, suffix
+                    )
+                };
+                let mut parser = IncrementalParser::new(dialect());
+                let plain = source("a", "[ ] b", "c");
+                check(&mut parser, &plain);
+                for (item, edited) in [
+                    (0, source("**a**", "[ ] b", "c")),
+                    (1, source("a", "[x] b", "c")),
+                    (
+                        1,
+                        source("a", &format!("[ ] b\n{}- nested 🌊", indent), "c"),
+                    ),
+                    (1, source("a", &format!("[ ] b\n{}continued", indent), "c")),
+                    (2, source("a", "[ ] b", "c🌊")),
+                ] {
+                    for text in [&edited, &plain] {
+                        let (tree, change) = parser.parse_with_detail(text).unwrap();
+                        assert_eq!(tree, &to_mdast(text, &dialect()).unwrap(), "{:?}", text);
+                        assert_eq!(
+                            change,
+                            Some(markdown::BlockChange {
+                                block: 1,
+                                item: Some(item)
+                            }),
+                            "{:?}",
+                            text
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn changes_that_can_regroup_siblings_are_not_item_edits() {
+    for (before, after) in [
+        ("- > x\n- a\n  \n  b\n- c", "- > x\n- a\n  \n  \n- c"),
+        ("- a\n- b\n- c", "- a\n- b\n\n  \n- c"),
+        ("- a\n- b\n- c", "- a\n- b\n\n- c"),
+        ("- a\n- b\n- c", "- a\n- b\n- new\n- c"),
+        ("- a\n- b\n- c", "- a\n  - b\n- c"),
+        ("- a\n- b\n- c", "- a\n* b\n- c"),
+        ("- a\n- b\n- c", "- a\n- [x]: /ref\n- c"),
+        ("- a\n- b\n- c", "- a\n- <!--\n- c"),
+    ] {
+        let mut parser = IncrementalParser::new(dialect());
+        check(&mut parser, before);
+        for text in [after, before] {
+            check(&mut parser, text);
+            assert_eq!(parser.last_list_item(), None, "{:?}", text);
+        }
+    }
+}

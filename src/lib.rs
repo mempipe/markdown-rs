@@ -71,7 +71,7 @@ pub use util::mdx::{
 };
 
 pub use configuration::{CompileOptions, Constructs, Options, ParseOptions};
-pub use incremental::{IncrementalParser, Reparse};
+pub use incremental::{BlockChange, IncrementalParser, Reparse};
 
 use alloc::string::String;
 
