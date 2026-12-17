@@ -60,10 +60,6 @@ pub fn start(tokenizer: &mut Tokenizer) -> State {
         tokenizer.parse_state,
     )));
 
-    // Record where the first line starts. Otherwise rewinding failed
-    // frontmatter skips later lines.
-    tokenizer.define_skip(tokenizer.point.clone());
-
     tokenizer.attempt(
         State::Next(StateName::DocumentBeforeFrontmatter),
         State::Next(StateName::DocumentBeforeFrontmatter),
