@@ -156,12 +156,16 @@ fn simple_list(node: &Node) -> bool {
     if let Node::List(list) = node {
         !list.spread
             && list.children.iter().all(|item| {
-                let p = item.position().unwrap();
-                p.start.line == p.end.line
-                    && matches!(
-                        item.children().map(Vec::as_slice),
-                        Some([Node::Paragraph(_)])
-                    )
+                // The last item can own blank lines after its paragraph.
+                // Check the actual content for continuations.
+                match item.children().map(Vec::as_slice) {
+                    Some([]) => true,
+                    Some([Node::Paragraph(paragraph)]) => {
+                        item.position().unwrap().start.line
+                            == paragraph.position.as_ref().unwrap().end.line
+                    }
+                    _ => false,
+                }
             })
     } else {
         true
@@ -192,13 +196,19 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
     if gap > 0 && old.len() != new.len() {
         let index = gap;
         let prev = &root.children[index - 1];
-        let end = &prev.position()?.end;
+        let pos = prev.position()?;
+        let end = &pos.end;
         let next = root
             .children
             .get(index)
             .map_or(old.len(), |n| n.position().unwrap().start.offset);
         let tail = &old[next..];
         if matches!(prev, Node::Paragraph(_) | Node::Heading(_))
+            // Flushing incomplete HTML at EOF can change whether a
+            // paragraph continues an adjacent list or quote.
+            && (!tail.is_empty()
+                || pos.start.offset == 0
+                || old[..pos.start.offset].ends_with("\n\n"))
             && prefix <= next
             && new.ends_with(tail)
             && new.len() - tail.len() >= end.offset
@@ -227,10 +237,27 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
             }
         }
     }
+    // Appending an item can share the final LF with the old source,
+    // putting the first differing byte just beyond the last list.
+    let index =
+        if index == root.children.len() && matches!(root.children.last(), Some(Node::List(_))) {
+            index - 1
+        } else {
+            index
+        };
     let original = root.children.get(index)?;
     let p = original.position().unwrap();
     let (start, end) = (p.start.offset, p.end.offset);
-    let suffix = &old[end..];
+    // Lists can own all but the last LF in a blank separator. Check
+    // independence at the content boundary, but reparse the owned LFs
+    // too so list and item positions match the full document.
+    let is_list = matches!(original, Node::List(_));
+    let content_end = if is_list {
+        old[..end].trim_end_matches('\n').len()
+    } else {
+        end
+    };
+    let suffix = &old[content_end..];
     if prefix < start
         || p.start.column != 1
         || !(start == 0 || old[..start].ends_with("\n\n"))
@@ -240,14 +267,14 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
     {
         return None;
     }
-    let next_end = new.len() - suffix.len();
-    let before = &old[start..end];
-    let after = &new[start..next_end];
+    let next_content_end = new.len() - suffix.len();
+    let before = &old[start..content_end];
+    let after = &new[start..next_content_end];
     // Never move a block into the previous list, change its indentation,
     // or turn a line break into part of another construct.
     if after.starts_with([' ', '\t', '\u{feff}'])
         || after.contains('\r')
-        || (!matches!(original, Node::Paragraph(_))
+        || (!matches!(original, Node::Paragraph(_) | Node::List(_))
             && before.lines().count() != after.lines().count())
         || before.ends_with('\n')
         || after.ends_with('\n')
@@ -295,31 +322,42 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
     // block as the start of the document (frontmatter, BOM). Include the
     // original line ending for inline delimiter lookahead.
     let base = start.saturating_sub(1);
-    let limit = next_end + usize::from(!suffix.is_empty());
+    // An empty final list item owns no trailing LFs. Let the grammar
+    // decide how many belong to the new list, including on the first key.
+    let limit = next_content_end
+        + if is_list {
+            suffix.bytes().take_while(|&b| b == b'\n').count()
+        } else {
+            usize::from(!suffix.is_empty())
+        };
     let mut parsed = match to_mdast(&new[base..limit], options) {
         Ok(Node::Root(root)) if root.children.len() == 1 => root,
         _ => return None,
     };
     let mut node = parsed.children.pop().unwrap();
     let local = node.position().unwrap();
+    let next_end = local.end.offset + base;
     if discriminant(&node) != discriminant(original)
         || local.start.offset + base != start
-        || local.end.offset + base != next_end
+        || next_end < next_content_end
+        || (!is_list && next_end != next_content_end)
         || !simple_list(&node)
         || has_definitions(&node)
     {
         return None;
     }
     let lines = p.start.line - local.start.line;
-    let old_line = p.end.line;
-    let new_line = local.end.line + lines;
+    // Rebase from the last content byte, independent of which node
+    // owns each LF. The separator itself did not change.
+    let old_line = p.end.line - (end - content_end);
+    let new_line = local.end.line + lines - (next_end - next_content_end);
     shift(core::slice::from_mut(&mut node), 0, base, 0, lines);
     root.children[index] = node;
-    if next_end != end || old_line != new_line {
+    if next_content_end != content_end || old_line != new_line {
         shift(
             &mut root.children[index + 1..],
-            end,
-            next_end,
+            content_end,
+            next_content_end,
             old_line,
             new_line,
         );

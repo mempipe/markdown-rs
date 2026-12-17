@@ -100,3 +100,77 @@ fn split_join_and_blank_lines_rebase_the_suffix() {
     check(&mut parser, "a\n\nbc\n\nother");
     assert_eq!(parser.last_reparse(), Reparse::Full);
 }
+
+#[test]
+fn edit_tight_lists_with_trailing_blank_lines() {
+    for suffix in [
+        "",
+        "\n",
+        "\n\n",
+        "\n\n> quote\n\n## Next",
+        "\n\n\nAfter **bold**\n",
+    ] {
+        for marker in ["- ", "* ", "+ ", "1. ", "2) "] {
+            let mut parser = IncrementalParser::new(dialect());
+            let text = |items: &[&str]| {
+                let mut s = String::from("## Tasks\n");
+                for item in items {
+                    s.push('\n');
+                    s.push_str(marker);
+                    s.push_str(item);
+                }
+                s + suffix
+            };
+            check(
+                &mut parser,
+                &text(&["[ ] Revisit item 28", "[x] Done", "Plain"]),
+            );
+            for items in [
+                &["[ ] Revisit item 28🌊", "[x] Done", "Plain"][..],
+                &["[x] Revisit item 28🌊", "[x] Done", "Plain"],
+                &["[x] Revisit item 28🌊", "[x] Done", "Plain **text**"],
+                &["First", "Second"],
+                &["First", "Second", "Third"],
+                &["First", "Second"],
+                &["First!", "Second"],
+                &["First!", ""],
+                &["First!", "N"],
+                &["First!", "N", "[ ] "],
+                &["First!", "N", "[ ] 🌊"],
+            ] {
+                let s = text(items);
+                let (tree, changed) = parser.parse_with_change(&s).unwrap();
+                assert_eq!(tree, &to_mdast(&s, &dialect()).unwrap(), "{:?}", s);
+                assert_eq!(changed, Some(1), "{:?}", s);
+            }
+        }
+    }
+}
+
+#[test]
+fn ambiguous_list_changes_reparse_the_document() {
+    for body in [
+        "- one\n  - nested",
+        "- one\n\n- loose",
+        "- one\ncontinued",
+        "* one\n* two",
+        "- one\n# Heading",
+    ] {
+        let mut parser = IncrementalParser::new(dialect());
+        check(&mut parser, "- one\n- two\n\n> next");
+        check(&mut parser, &format!("{}\n\n> next", body));
+        assert_eq!(parser.last_reparse(), Reparse::Full, "{:?}", body);
+    }
+}
+
+#[test]
+fn final_newline_can_change_lazy_continuation() {
+    for lead in ["- a", "- [ ] task", "1. item", "> quote"] {
+        let mut parser = IncrementalParser::new(dialect());
+        let input = format!("{}\n<", lead);
+        check(&mut parser, &input);
+        check(&mut parser, &format!("{}\n", input));
+        assert_eq!(parser.last_reparse(), Reparse::Full);
+        check(&mut parser, &input);
+    }
+}
