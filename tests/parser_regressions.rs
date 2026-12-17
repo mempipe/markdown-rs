@@ -158,6 +158,26 @@ fn ordered_marker_at_start_of_new_item() {
 }
 
 #[test]
+fn block_starts_in_new_container_after_paragraph() {
+    for (input, expected) in [
+        (
+            "p\n>     c",
+            "<p>p</p>\n<blockquote>\n<pre><code>c\n</code></pre>\n</blockquote>",
+        ),
+        (
+            "p\n-     c",
+            "<p>p</p>\n<ul>\n<li>\n<pre><code>c\n</code></pre>\n</li>\n</ul>",
+        ),
+        (
+            "p\n> -",
+            "<p>p</p>\n<blockquote>\n<ul>\n<li></li>\n</ul>\n</blockquote>",
+        ),
+    ] {
+        assert_eq!(markdown::to_html(input), expected, "{input:?}");
+    }
+}
+
+#[test]
 fn table_ends_before_container_with_unfinished_html_at_eof() {
     use markdown::mdast::Node;
     for input in ["o\n-:\n><", "o\n-:\nx\n> ><", "o\n-:\n- <"] {

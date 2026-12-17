@@ -488,9 +488,6 @@ fn exit_containers(tokenizer: &mut Tokenizer, phase: &Phase) -> Result<(), messa
             .unwrap_or(State::Next(StateName::FlowStart));
 
         child.flush(state, false)?;
-        // In Phase::After the next line has already been tokenized. Its
-        // paragraph must retain the normal interruption rules.
-        child.interrupt = false;
     }
 
     if !stack_close.is_empty() {
