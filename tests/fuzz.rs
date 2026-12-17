@@ -153,5 +153,35 @@ fn fuzz() -> Result<(), message::Message> {
         "13-c: reference label with a space before a line ending (GH-207, GH-209)"
     );
 
+    assert_eq!(
+        to_html("[:]:a\n-\na\n-"),
+        "<h2>-\na</h2>",
+        "13-a: handle link in heading (GH-22)"
+    );
+
+    assert_eq!(
+        to_html("a\n-\n--\na\n-"),
+        "<h2>a</h2>\n<h2>--\na</h2>",
+        "13-b: two setext headings next to each other (GH-22)"
+    );
+
+    assert_eq!(
+        to_html("=\n=\n=\na\n="),
+        "<h1>=</h1>\n<h1>=\na</h1>",
+        "13-c: two setext headings next to each other, with equals signs (GH-31, GH-208)"
+    );
+
+    assert_eq!(
+        to_html("x\n=\n=\nx\n=\n"),
+        "<h1>x</h1>\n<h1>=\nx</h1>\n",
+        "13-d: two setext headings next to each other, with a trailing eol (GH-210)"
+    );
+
+    assert_eq!(
+        to_html("Foo *bar*\n=========\n---------\nr*\n=========\n--------"),
+        "<h1>Foo <em>bar</em></h1>\n<hr />\n<h1>r*</h1>\n<hr />",
+        "13-e: thematic breaks after setext headings (GH-210)"
+    );
+
     Ok(())
 }
