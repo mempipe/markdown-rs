@@ -135,5 +135,23 @@ fn fuzz() -> Result<(), message::Message> {
         "13: empty numeric character reference after a partial CDATA opening (GH-206)"
     );
 
+    assert_eq!(
+        to_html("[](a (a \n))"),
+        "<p><a href=\"a\" title=\"a \n\"></a></p>",
+        "13-a: link and title with newline (GH-79)"
+    );
+
+    assert_eq!(
+        to_html("[x](/x \"> \n\")"),
+        "<p><a href=\"/x\" title=\"&gt; \n\">x</a></p>",
+        "13-b: link title with a space before a line ending (GH-207, GH-211)"
+    );
+
+    assert_eq!(
+        to_html("[][a \n]\n\n[a ]:\0"),
+        "<p><a href=\"%EF%BF%BD\"></a></p>\n",
+        "13-c: reference label with a space before a line ending (GH-207, GH-209)"
+    );
+
     Ok(())
 }

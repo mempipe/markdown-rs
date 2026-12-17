@@ -78,19 +78,19 @@ fn whitespace_before_line_break_in_link_strings() {
     for (input, title) in [
         (
             "# Start\n\n[link](/url \"title \n\\\"&quot;\")\n\n\nend",
-            "title\n\"\"",
+            "title \n\"\"",
         ),
         (
             "# Start\n\n[link](/url 'title \n\"and\" title')\n\n\nend",
-            "title\n\"and\" title",
+            "title \n\"and\" title",
         ),
         (
             "# Start\n\n[link](/url 'title \"and\" \ntitle')\n\n\nend",
-            "title \"and\"\ntitle",
+            "title \"and\" \ntitle",
         ),
         (
             "# Start\n\n[text](doc.md \"see \n[[A]]\")\n\nend",
-            "see\n[[A]]",
+            "see \n[[A]]",
         ),
     ] {
         let root = regression(input);
