@@ -30,3 +30,9 @@ name = "markdown_honggfuzz"
 path = "fuzz_targets/markdown_honggfuzz.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "markdown_incremental"
+path = "fuzz_targets/markdown_incremental.rs"
+test = false
+doc = false

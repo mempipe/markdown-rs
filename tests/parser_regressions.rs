@@ -1,4 +1,4 @@
-use markdown::{to_mdast, Constructs, ParseOptions};
+use markdown::{to_mdast, Constructs, IncrementalParser, ParseOptions};
 
 fn dialect() -> ParseOptions {
     ParseOptions {
@@ -17,10 +17,24 @@ fn dialect() -> ParseOptions {
     }
 }
 
+fn check(parser: &mut IncrementalParser, source: &str) {
+    assert_eq!(
+        parser.parse(source).unwrap(),
+        &to_mdast(source, &dialect()).unwrap(),
+        "{:?}",
+        source
+    );
+}
+
 // Exact inputs from the single-edit sweep, including the surrounding siblings.
 fn regression(source: &str) -> markdown::mdast::Root {
     let full = to_mdast(source, &ParseOptions::default()).unwrap();
     assert_eq!(full, to_mdast(source, &dialect()).unwrap());
+    let mut parser = IncrementalParser::new(dialect());
+    let before = "# Start\n\nend";
+    parser.parse(before).unwrap();
+    assert_eq!(parser.parse(source).unwrap(), &full);
+    check(&mut parser, before);
     match full {
         markdown::mdast::Node::Root(root) => root,
         _ => unreachable!(),
@@ -120,7 +134,13 @@ fn failed_frontmatter_probe_keeps_following_containers() {
 
 #[test]
 fn ordered_marker_after_paragraph_after_list() {
-    for input in ["- item\n\np\n3- x", "- item\n\np\n3. x"] {
+    let mut parser = IncrementalParser::new(dialect());
+    for input in [
+        "- item\n\np\n3- x",
+        "- item\n\np\n3. x",
+        "- item\n\np\n3- x",
+    ] {
+        check(&mut parser, input);
         assert_eq!(
             to_mdast(input, &dialect())
                 .unwrap()
@@ -141,5 +161,8 @@ fn table_ends_before_container_with_unfinished_html_at_eof() {
         assert_eq!(children.len(), 2);
         assert!(matches!(children[0], Node::Table(_)));
         assert!(matches!(children[1], Node::Blockquote(_) | Node::List(_)));
+        let mut parser = IncrementalParser::new(dialect());
+        check(&mut parser, &format!("{}a", input));
+        check(&mut parser, input);
     }
 }
