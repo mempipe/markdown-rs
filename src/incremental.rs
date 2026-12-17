@@ -150,28 +150,6 @@ fn shift(nodes: &mut [Node], old_base: usize, new_base: usize, old_line: usize, 
     }
 }
 
-// A nested or loose list can own trailing blank lines differently at
-// EOF. Keep the restart case to ordinary one-line items.
-fn simple_list(node: &Node) -> bool {
-    if let Node::List(list) = node {
-        !list.spread
-            && list.children.iter().all(|item| {
-                // The last item can own blank lines after its paragraph.
-                // Check the actual content for continuations.
-                match item.children().map(Vec::as_slice) {
-                    Some([]) => true,
-                    Some([Node::Paragraph(paragraph)]) => {
-                        item.position().unwrap().start.line
-                            == paragraph.position.as_ref().unwrap().end.line
-                    }
-                    _ => false,
-                }
-            })
-    } else {
-        true
-    }
-}
-
 fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) -> Option<usize> {
     let root = match tree {
         Node::Root(root) => root,
@@ -287,11 +265,12 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
     match original {
         Node::Paragraph(_) | Node::Heading(_) | Node::Table(_) | Node::Blockquote(_) => {}
         Node::List(_) => {
+            // Reparse the entire outer list. Indentation, lazy continuation,
+            // task markers and spread can affect items beyond the edited one.
             // Keep the same list marker and exclude a following indented
             // block whose membership could change with the last item's width.
             let marker = before.split_whitespace().next().unwrap_or("");
-            if !simple_list(original)
-                || after.split_whitespace().next() != Some(marker)
+            if after.split_whitespace().next() != Some(marker)
                 || suffix.trim_start_matches('\n').starts_with([' ', '\t'])
             {
                 return None;
@@ -330,18 +309,32 @@ fn replace_block(old: &str, new: &str, tree: &mut Node, options: &ParseOptions) 
         } else {
             usize::from(!suffix.is_empty())
         };
-    let mut parsed = match to_mdast(&new[base..limit], options) {
-        Ok(Node::Root(root)) if root.children.len() == 1 => root,
+    // A nested fence or HTML block closes differently at EOF. Include
+    // the first unindented line after the separator so the grammar sees
+    // the real container exit. Reuse the suffix only if it stays separate.
+    let lookahead = is_list && limit < new.len();
+    let stop = if lookahead {
+        limit + new[limit..].split_inclusive('\n').next()?.len()
+    } else {
+        limit
+    };
+    let mut parsed = match to_mdast(&new[base..stop], options) {
+        Ok(Node::Root(root)) => root,
         _ => return None,
     };
-    let mut node = parsed.children.pop().unwrap();
+    if lookahead && parsed.children.pop()?.position()?.start.offset + base != limit {
+        return None;
+    }
+    if parsed.children.len() != 1 {
+        return None;
+    }
+    let mut node = parsed.children.pop()?;
     let local = node.position().unwrap();
     let next_end = local.end.offset + base;
     if discriminant(&node) != discriminant(original)
         || local.start.offset + base != start
         || next_end < next_content_end
         || (!is_list && next_end != next_content_end)
-        || !simple_list(&node)
         || has_definitions(&node)
     {
         return None;

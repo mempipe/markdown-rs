@@ -148,13 +148,63 @@ fn edit_tight_lists_with_trailing_blank_lines() {
 }
 
 #[test]
+fn edit_and_undo_inside_the_outer_list() {
+    for suffix in ["", "\n", "\n\n", "\n\n> after", "\n\n\nNext 🌊\n\n# End"] {
+        for (before, after) in [
+            ("- one\n- two", "- one\n  - nested"),
+            ("- one\n- two", "- one\n\n- loose"),
+            ("- one\n- two", "- one\ncontinued"),
+            ("- a\n  - [ ] b\n- c", "- a\n  - [x] b\n- c"),
+            ("1. a\n   - b\n     1. c", "1. a\n   - b\n     1. c🌊"),
+            ("* a\n\n* b\n\n* c", "* a\n\n* **b**\n\n* c"),
+            ("- [ ] a\n  b\n- c", "- [ ] a\n  b🌊\n- c"),
+            ("- a\n\n  b", "- a\n\n  b\n  c"),
+            ("- a\n  - b\n- c", "- a\n\n  - b\n    continued\n\n- c"),
+            ("- a\n  - b", "- a\n  - b\n  - "),
+            ("- a\n  - b\n  - ", "- a\n  - b\n  - c"),
+        ] {
+            let text = |body| format!("# Title\n\n{}{}", body, suffix);
+            let mut parser = IncrementalParser::new(dialect());
+            check(&mut parser, &text(before));
+            for body in [after, before] {
+                let source = text(body);
+                let (tree, change) = parser.parse_with_change(&source).unwrap();
+                assert_eq!(
+                    tree,
+                    &to_mdast(&source, &dialect()).unwrap(),
+                    "{:?}",
+                    source
+                );
+                assert_eq!(change, Some(1), "{:?}", source);
+            }
+        }
+    }
+}
+
+#[test]
+fn unclosed_containers_observe_the_line_after_the_list() {
+    for open in ["<!--", "```", "~~~"] {
+        for suffix in ["\n\n<", "\n\nNext", "\n\n\n# Next\n\nMore"] {
+            let mut parser = IncrementalParser::new(dialect());
+            for label in ["a", "ab", "a"] {
+                let source = format!("- {}\n  {}{}", label, open, suffix);
+                check(&mut parser, &source);
+                if label == "ab" {
+                    assert_eq!(parser.last_reparse(), Reparse::Block, "{:?}", source);
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn ambiguous_list_changes_reparse_the_document() {
     for body in [
-        "- one\n  - nested",
-        "- one\n\n- loose",
-        "- one\ncontinued",
         "* one\n* two",
         "- one\n# Heading",
+        "- one\n\n  [id]: /link",
+        "- one\n\nparagraph",
+        "- one\n\n  - two\n\n1. next",
     ] {
         let mut parser = IncrementalParser::new(dialect());
         check(&mut parser, "- one\n- two\n\n> next");
