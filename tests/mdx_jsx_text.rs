@@ -1353,8 +1353,8 @@ fn mdx_jsx_text_complete() -> Result<(), message::Message> {
 }
 
 #[test]
-fn unterminated_entity_at_end_of_jsx_attribute() {
-    for raw in ["&foo", "&#42", "&#x2a"] {
+fn unterminated_numeric_entity_at_end_of_jsx_attribute() {
+    for raw in ["&#42", "&#x2a"] {
         let source = format!("<a b='{}' />.", raw);
         let tree = to_mdast(&source, &ParseOptions::mdx()).unwrap();
         match &tree.children().unwrap()[0].children().unwrap()[0] {

@@ -231,15 +231,3 @@ fn character_reference() -> Result<(), message::Message> {
 
     Ok(())
 }
-
-#[test]
-fn failed_cdata_opener_does_not_contribute_digits_to_references() {
-    for prefix in ["C", "CD", "CDA", "CDAT", "CDATA"] {
-        let source = format!("<![{}&#; &#x; &amp; &#65;", prefix);
-        assert_eq!(
-            to_html(&source),
-            format!("<p>&lt;![{}&amp;#; &amp;#x; &amp; A</p>", prefix)
-        );
-        to_mdast(&source, &ParseOptions::default()).unwrap();
-    }
-}

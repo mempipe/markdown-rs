@@ -233,7 +233,7 @@ fn email_in_image_title_or_address() {
                 assert_eq!(image.url, url);
                 assert_eq!(image.title.as_deref(), title);
             }
-            _ => panic!("expected an image in {input:?}"),
+            _ => panic!("expected an image in {:?}", input),
         }
     }
 }
