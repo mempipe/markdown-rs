@@ -243,6 +243,13 @@ impl<'a> CompileContext<'a> {
         let (tree, stack, event_stack) = self.trees.last_mut().expect("Cannot get tail w/o tree");
         let node = delve_mut(tree, stack);
 
+        // Unclosed code or HTML can exit after the container it is in.
+        if let Some(next) = self.events.get(self.index + 1) {
+            if next.point.index < ev.point.index {
+                end = next.point.to_unist();
+            }
+        }
+
         // Containers end before trailing line endings, as in `mdast-util-from-markdown`.
         if matches!(
             ev.name,

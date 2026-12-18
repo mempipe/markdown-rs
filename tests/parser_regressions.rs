@@ -369,6 +369,14 @@ fn items_end_before_a_blank_line_in_a_block_quote() {
 }
 
 #[test]
+fn unclosed_code_ends_with_its_item() {
+    assert_eq!(
+        spans("- ~~~\n  a\n\nb"),
+        ["- ~~~\n  a\n", "- ~~~\n  a\n", "~~~\n  a\n", "b", "b"]
+    );
+}
+
+#[test]
 fn text_starts_at_its_backslash() {
     assert_eq!(spans("\\*a"), ["\\*a", "\\*a"]);
     assert_eq!(
