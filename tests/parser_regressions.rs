@@ -335,6 +335,28 @@ fn blocks_start_after_their_indent() {
 }
 
 #[test]
+fn items_end_before_a_blank_line_in_a_block_quote() {
+    // The list still ends after the `>`.
+    assert_eq!(
+        spans("> - a\n>\n> b"),
+        ["> - a\n>\n> b", "- a\n>", "- a", "a", "a", "b", "b"]
+    );
+    assert_eq!(
+        spans("> - a\n>\n> - b"),
+        [
+            "> - a\n>\n> - b",
+            "- a\n>\n> - b",
+            "- a",
+            "a",
+            "a",
+            "- b",
+            "b",
+            "b"
+        ]
+    );
+}
+
+#[test]
 fn text_starts_at_its_backslash() {
     assert_eq!(spans("\\*a"), ["\\*a", "\\*a"]);
     assert_eq!(

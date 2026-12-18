@@ -255,6 +255,12 @@ impl<'a> CompileContext<'a> {
                         }
                     }
                     Name::SpaceOrTab => {}
+                    // An item also ends before the `>` of a blank line in a
+                    // block quote.
+                    Name::BlockQuotePrefix | Name::BlockQuoteMarker
+                        if ev.name == Name::ListItem => {}
+                    // Its list does not, so the list looks past the item.
+                    Name::ListItem if event.kind == Kind::Exit => {}
                     Name::GfmFootnoteDefinition
                     | Name::ListItem
                     | Name::ListOrdered
