@@ -18,6 +18,7 @@ use crate::util::{
     infer::{gfm_table_align, list_item_loose, list_loose},
     mdx_collect::{collect, Result as CollectResult},
     normalize_identifier::normalize_identifier,
+    skip,
     slice::{Position as SlicePosition, Slice},
 };
 use alloc::{
@@ -1364,11 +1365,35 @@ fn on_exit_label_text(context: &mut CompileContext) {
     );
     let identifier = normalize_identifier(slice.as_str()).to_lowercase();
 
+    // The label of a reference is its source, not its text: `` [`a`] `` is
+    // labelled `` `a` ``.
+    // Taken per line, to drop what containers put before a line (such as `> `).
+    let mut index = skip::to_back(context.events, context.index - 1, &[Name::LabelText]);
+    let mut start = context.events[index].point.index;
+    let mut source = String::new();
+    while index < context.index {
+        let event = &context.events[index];
+        if event.kind == Kind::Exit && event.name == Name::LineEnding {
+            source.push_str(Slice::from_indices(context.bytes, start, event.point.index).as_str());
+            index = skip::opt(
+                context.events,
+                index + 1,
+                &[Name::SpaceOrTab, Name::BlockQuotePrefix],
+            );
+            start = context.events[index].point.index;
+        } else {
+            index += 1;
+        }
+    }
+    source.push_str(
+        Slice::from_indices(context.bytes, start, context.events[index].point.index).as_str(),
+    );
+
     let reference = context
         .media_reference_stack
         .last_mut()
         .expect("expected reference on media stack");
-    reference.label.clone_from(&label);
+    reference.label = parse_character_reference(&source, true);
     reference.identifier = identifier;
 
     match context.tail_mut() {
@@ -1730,6 +1755,7 @@ fn on_exit_mdx_jsx_tag_attribute_value_literal(context: &mut CompileContext) {
     {
         node.value = Some(AttributeValue::Literal(parse_character_reference(
             &value.to_string(),
+            false,
         )));
     } else {
         unreachable!("expected property")

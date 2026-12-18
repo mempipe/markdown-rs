@@ -443,6 +443,49 @@ fn link_reference() -> Result<(), message::Message> {
         "should support turning off label end"
     );
 
+    // Label of the first reference.
+    let label = |value: &str| -> Result<Option<String>, message::Message> {
+        let tree = to_mdast(value, &Default::default())?;
+        let mut node = &tree;
+        loop {
+            match node {
+                Node::LinkReference(node) => return Ok(node.label.clone()),
+                Node::ImageReference(node) => return Ok(node.label.clone()),
+                _ => node = &node.children().unwrap()[0],
+            }
+        }
+    };
+
+    assert_eq!(
+        label("[`a`]\n\n[`a`]: b")?.as_deref(),
+        Some("`a`"),
+        "should keep markup in the label of a shortcut reference in mdast"
+    );
+
+    assert_eq!(
+        label("[*a*][]\n\n[*a*]: b")?.as_deref(),
+        Some("*a*"),
+        "should keep markup in the label of a collapsed reference in mdast"
+    );
+
+    assert_eq!(
+        label("![`a`]\n\n[`a`]: b")?.as_deref(),
+        Some("`a`"),
+        "should keep markup in the label of an image reference in mdast"
+    );
+
+    assert_eq!(
+        label("[a\\_b &amp; c]\n\n[a\\_b &amp; c]: d")?.as_deref(),
+        Some("a_b & c"),
+        "should decode character escapes and references in a label in mdast"
+    );
+
+    assert_eq!(
+        label("- [`a`\n  b]\n\n[`a` b]: c")?.as_deref(),
+        Some("`a`\nb"),
+        "should not include the indent of a container in a label in mdast"
+    );
+
     assert_eq!(
         to_mdast("[x]: y\n\na [x] b [x][] c [d][x] e.", &Default::default())?,
         Node::Root(Root {
