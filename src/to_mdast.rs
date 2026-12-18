@@ -256,15 +256,31 @@ impl<'a> CompileContext<'a> {
             Name::GfmFootnoteDefinition | Name::ListItem | Name::ListOrdered | Name::ListUnordered
         ) {
             // An item also ends before the `>` of a blank line in a block
-            // quote. Not when its last child is a container, which the
-            // reference closes before or after that `>` depending on what
+            // quote. Not when it ends in a container or indented code, which
+            // the reference closes before or after that `>` depending on what
             // follows, nor in a quote in a footnote, whose indent stops the
             // reference.
             let events = &self.events;
+            let last = events[..self.index].iter().rev().find(|event| {
+                !matches!(
+                    event.name,
+                    Name::BlankLineEnding
+                        | Name::BlockQuoteMarker
+                        | Name::BlockQuotePrefix
+                        | Name::LineEnding
+                        | Name::SpaceOrTab
+                )
+            });
             let cross_quote = ev.name == Name::ListItem
                 && !matches!(
-                    node.children().and_then(|children| children.last()),
-                    Some(Node::Blockquote(_) | Node::FootnoteDefinition(_) | Node::List(_))
+                    last.map(|event| &event.name),
+                    Some(
+                        Name::BlockQuote
+                            | Name::CodeIndented
+                            | Name::GfmFootnoteDefinition
+                            | Name::ListOrdered
+                            | Name::ListUnordered
+                    )
                 )
                 && !event_stack
                     .iter()
