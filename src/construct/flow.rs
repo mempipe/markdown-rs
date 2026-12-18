@@ -36,6 +36,13 @@ use crate::tokenizer::Tokenizer;
 ///     ^
 /// ```
 pub fn start(tokenizer: &mut Tokenizer) -> State {
+    // The first line of a new container interrupts nothing, also when a
+    // failed attempt that started on an earlier line was just parsed again
+    // as content.
+    if tokenizer.pierce {
+        tokenizer.interrupt = false;
+    }
+
     match tokenizer.current {
         Some(b'#') => {
             tokenizer.attempt(

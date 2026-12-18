@@ -172,8 +172,26 @@ fn block_starts_in_new_container_after_paragraph() {
             "p\n> -",
             "<p>p</p>\n<blockquote>\n<ul>\n<li></li>\n</ul>\n</blockquote>",
         ),
+        (
+            "p\n> <b>",
+            "<p>p</p>\n<blockquote>\n&lt;b&gt;\n</blockquote>",
+        ),
+        (
+            "*p\n> <b>",
+            "<p>*p</p>\n<blockquote>\n&lt;b&gt;\n</blockquote>",
+        ),
+        (
+            "*p\n1.     c",
+            "<p>*p</p>\n<ol>\n<li>\n<pre><code>c\n</code></pre>\n</li>\n</ol>",
+        ),
     ] {
         assert_eq!(markdown::to_html(input), expected, "{input:?}");
+        // With tables, the first line is first tried as a table head.
+        assert_eq!(
+            markdown::to_html_with_options(input, &markdown::Options::gfm()).unwrap(),
+            expected,
+            "{input:?} (gfm)"
+        );
     }
 }
 
