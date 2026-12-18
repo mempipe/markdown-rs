@@ -315,3 +315,16 @@ fn blocks_start_after_their_indent() {
     // HTML keeps its indent: it is part of the value.
     assert_eq!(spans(" <div>\n\n a"), [" <div>", "a", "a"]);
 }
+
+#[test]
+fn text_starts_at_its_backslash() {
+    assert_eq!(spans("\\*a"), ["\\*a", "\\*a"]);
+    assert_eq!(
+        spans("a *\\*b* \\# c"),
+        ["a *\\*b* \\# c", "a ", "*\\*b*", "\\*b", " \\# c"]
+    );
+    assert_eq!(
+        spans("[\\[a\\]](b)"),
+        ["[\\[a\\]](b)", "[\\[a\\]](b)", "\\[a\\]"]
+    );
+}

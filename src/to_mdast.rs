@@ -329,7 +329,7 @@ fn enter(context: &mut CompileContext) -> Result<(), message::Message> {
     match context.events[context.index].name {
         Name::AutolinkEmail
         | Name::AutolinkProtocol
-        | Name::CharacterEscapeValue
+        | Name::CharacterEscape
         | Name::CharacterReference
         | Name::CodeFlowChunk
         | Name::CodeTextData
@@ -409,6 +409,7 @@ fn exit(context: &mut CompileContext) -> Result<(), message::Message> {
     match context.events[context.index].name {
         Name::Autolink
         | Name::BlockQuote
+        | Name::CharacterEscape
         | Name::CharacterReference
         | Name::Definition
         | Name::Emphasis
@@ -426,8 +427,7 @@ fn exit(context: &mut CompileContext) -> Result<(), message::Message> {
         | Name::WikiEmbed => {
             on_exit(context)?;
         }
-        Name::CharacterEscapeValue
-        | Name::CodeFlowChunk
+        Name::CodeFlowChunk
         | Name::CodeTextData
         | Name::Data
         | Name::FrontmatterChunk
@@ -450,6 +450,7 @@ fn exit(context: &mut CompileContext) -> Result<(), message::Message> {
         Name::CharacterReferenceMarkerHexadecimal => {
             on_exit_character_reference_marker_hexadecimal(context);
         }
+        Name::CharacterEscapeValue => on_exit_character_escape_value(context),
         Name::CharacterReferenceValue => on_exit_character_reference_value(context),
         Name::CodeFencedFenceInfo => on_exit_code_fenced_fence_info(context),
         Name::CodeFencedFenceMeta | Name::MathFlowFenceMeta => on_exit_raw_flow_fence_meta(context),
@@ -1112,6 +1113,21 @@ fn on_exit_character_reference_marker_hexadecimal(context: &mut CompileContext) 
 /// Handle [`Exit`][Kind::Exit]:[`CharacterReferenceMarkerNumeric`][Name::CharacterReferenceMarkerNumeric].
 fn on_exit_character_reference_marker_numeric(context: &mut CompileContext) {
     context.character_reference_marker = b'#';
+}
+
+/// Handle [`Exit`][Kind::Exit]:[`CharacterEscapeValue`][Name::CharacterEscapeValue].
+fn on_exit_character_escape_value(context: &mut CompileContext) {
+    let value = Slice::from_position(
+        context.bytes,
+        &SlicePosition::from_exit_event(context.events, context.index),
+    );
+
+    // The text started at the backslash, and ends when the escape exits.
+    if let Node::Text(node) = context.tail_mut() {
+        node.value.push_str(value.as_str());
+    } else {
+        unreachable!("expected text on stack");
+    }
 }
 
 /// Handle [`Exit`][Kind::Exit]:[`CharacterReferenceValue`][Name::CharacterReferenceValue].
