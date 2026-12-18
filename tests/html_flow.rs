@@ -1024,6 +1024,18 @@ fn html_flow_7_complete() -> Result<(), message::Message> {
     );
 
     assert_eq!(
+        to_html_with_options("<x 1>", &danger)?,
+        "<p>&lt;x 1&gt;</p>",
+        "should not support a number to start an attribute name"
+    );
+
+    assert_eq!(
+        to_html_with_options("<x 1=\"y\">\n\nz", &danger)?,
+        "<p>&lt;x 1=&quot;y&quot;&gt;</p>\n<p>z</p>",
+        "should not support a number to start an attribute name w/ a value"
+    );
+
+    assert_eq!(
         to_html_with_options("<x y:>", &danger)?,
         "<x y:>",
         "should support a colon to end an attribute name"
