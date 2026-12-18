@@ -69,7 +69,7 @@ fn fuzz() -> Result<(), message::Message> {
 
     assert_eq!(
         to_html_with_options("> x\n``", &Options::gfm()),
-        Ok("<blockquote>\n<p>x</p>\n</blockquote>\n<p>``</p>".into()),
+        Ok("<blockquote>\n<p>x\n``</p>\n</blockquote>".into()),
         "7: lazy container lines almost starting fenced code (GH-19)"
     );
 
@@ -127,6 +127,60 @@ fn fuzz() -> Result<(), message::Message> {
         ),
         Ok("<p>&lt;</p>".to_string()),
         "12: mdx: handle invalid mdx without panic (GH-26)"
+    );
+
+    assert_eq!(
+        to_html("<![C&#;"),
+        "<p>&lt;![C&amp;#;</p>",
+        "13: empty numeric character reference after a partial CDATA opening (GH-206)"
+    );
+
+    assert_eq!(
+        to_html("[](a (a \n))"),
+        "<p><a href=\"a\" title=\"a \n\"></a></p>",
+        "14-a: link and title with newline (GH-79)"
+    );
+
+    assert_eq!(
+        to_html("[x](/x \"> \n\")"),
+        "<p><a href=\"/x\" title=\"&gt; \n\">x</a></p>",
+        "14-b: link title with a space before a line ending (GH-207, GH-211)"
+    );
+
+    assert_eq!(
+        to_html("[][a \n]\n\n[a ]:\0"),
+        "<p><a href=\"%EF%BF%BD\"></a></p>\n",
+        "14-c: reference label with a space before a line ending (GH-207, GH-209)"
+    );
+
+    assert_eq!(
+        to_html("[:]:a\n-\na\n-"),
+        "<h2>-\na</h2>",
+        "15-a: handle link in heading (GH-22)"
+    );
+
+    assert_eq!(
+        to_html("a\n-\n--\na\n-"),
+        "<h2>a</h2>\n<h2>--\na</h2>",
+        "15-b: two setext headings next to each other (GH-22)"
+    );
+
+    assert_eq!(
+        to_html("=\n=\n=\na\n="),
+        "<h1>=</h1>\n<h1>=\na</h1>",
+        "15-c: two setext headings next to each other, with equals signs (GH-31, GH-208)"
+    );
+
+    assert_eq!(
+        to_html("x\n=\n=\nx\n=\n"),
+        "<h1>x</h1>\n<h1>=\nx</h1>\n",
+        "15-d: two setext headings next to each other, with a trailing eol (GH-210)"
+    );
+
+    assert_eq!(
+        to_html("Foo *bar*\n=========\n---------\nr*\n=========\n--------"),
+        "<h1>Foo <em>bar</em></h1>\n<hr />\n<h1>r*</h1>\n<hr />",
+        "15-e: thematic breaks after setext headings (GH-210)"
     );
 
     Ok(())

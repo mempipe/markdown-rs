@@ -273,12 +273,10 @@ pub fn container_new_after(tokenizer: &mut Tokenizer) -> State {
     }
 
     // We are “piercing” into the flow with a new container.
-    tokenizer
-        .tokenize_state
-        .document_child
-        .as_mut()
-        .unwrap()
-        .pierce = true;
+    // Only the container itself can interrupt: its content starts fresh.
+    let child = tokenizer.tokenize_state.document_child.as_mut().unwrap();
+    child.pierce = true;
+    child.interrupt = false;
 
     tokenizer
         .tokenize_state
@@ -373,7 +371,15 @@ pub fn flow_end(tokenizer: &mut Tokenizer) -> State {
         state,
     );
 
-    tokenizer.tokenize_state.document_child_state = Some(state);
+    if tokenizer.current.is_none() {
+        // Finish the last line now: a pending construct (such as `<`) must
+        // settle before we decide which containers this line is in.
+        if let Err(message) = child.flush(state, false) {
+            return State::Error(message);
+        }
+    } else {
+        tokenizer.tokenize_state.document_child_state = Some(state);
+    }
 
     // If we’re in a lazy line, and the previous (lazy or not) line is something
     // that can be lazy, and this line is that too, allow it.
@@ -475,7 +481,7 @@ fn exit_containers(tokenizer: &mut Tokenizer, phase: &Phase) -> Result<(), messa
     let child = tokenizer.tokenize_state.document_child.as_mut().unwrap();
 
     // Flush if needed.
-    if *phase != Phase::After {
+    if *phase == Phase::Prefix {
         let state = tokenizer
             .tokenize_state
             .document_child_state
@@ -526,8 +532,6 @@ fn exit_containers(tokenizer: &mut Tokenizer, phase: &Phase) -> Result<(), messa
         );
         tokenizer.tokenize_state.document_exits[index] = Some(exits);
     }
-
-    child.interrupt = false;
 
     Ok(())
 }

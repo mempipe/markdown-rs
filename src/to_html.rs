@@ -1573,7 +1573,11 @@ fn on_exit_wiki_target(context: &mut CompileContext) {
 /// Handle [`Exit`][Kind::Exit]:[`WikiFragment`][Name::WikiFragment].
 fn on_exit_wiki_fragment(context: &mut CompileContext) {
     let value = wiki_slice(context);
-    context.wiki_stack.last_mut().expect("expected wiki").fragment = Some(value);
+    context
+        .wiki_stack
+        .last_mut()
+        .expect("expected wiki")
+        .fragment = Some(value);
 }
 
 /// Handle [`Exit`][Kind::Exit]:[`WikiAlias`][Name::WikiAlias].

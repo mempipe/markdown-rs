@@ -387,6 +387,32 @@ fn mdx_jsx_text_core() -> Result<(), message::Message> {
     );
 
     assert_eq!(
+        to_mdast("<a b='&amp' />.", &mdx.parse)?,
+        Node::Root(Root {
+            children: vec![Node::Paragraph(Paragraph {
+                children: vec![
+                    Node::MdxJsxTextElement(MdxJsxTextElement {
+                        name: Some("a".into()),
+                        attributes: vec![AttributeContent::Property(MdxJsxAttribute {
+                            name: "b".into(),
+                            value: Some(AttributeValue::Literal("&amp".into())),
+                        })],
+                        children: vec![],
+                        position: Some(Position::new(1, 1, 0, 1, 15, 14))
+                    }),
+                    Node::Text(Text {
+                        value: ".".into(),
+                        position: Some(Position::new(1, 15, 14, 1, 16, 15))
+                    })
+                ],
+                position: Some(Position::new(1, 1, 0, 1, 16, 15))
+            })],
+            position: Some(Position::new(1, 1, 0, 1, 16, 15))
+        }),
+        "should not support an unterminated character reference at the end of an attribute value"
+    );
+
+    assert_eq!(
         to_mdast("<a\u{3000}b \u{3000}c\u{3000} d\u{3000}/>.", &mdx.parse)?,
         Node::Root(Root {
             children: vec![Node::Paragraph(Paragraph {
@@ -1324,4 +1350,30 @@ fn mdx_jsx_text_complete() -> Result<(), message::Message> {
     );
 
     Ok(())
+}
+
+#[test]
+fn unterminated_numeric_entity_at_end_of_jsx_attribute() {
+    for raw in ["&#42", "&#x2a"] {
+        let source = format!("<a b='{}' />.", raw);
+        let tree = to_mdast(&source, &ParseOptions::mdx()).unwrap();
+        match &tree.children().unwrap()[0].children().unwrap()[0] {
+            Node::MdxJsxTextElement(element) => assert_eq!(
+                element.attributes,
+                vec![AttributeContent::Property(MdxJsxAttribute {
+                    name: "b".into(),
+                    value: Some(AttributeValue::Literal(raw.into())),
+                })]
+            ),
+            _ => panic!("expected an inline JSX element"),
+        }
+    }
+}
+
+#[test]
+fn unfinished_inline_jsx_in_heading_reports_mismatch() {
+    for source in ["<>[\n=", "# <>text #"] {
+        let error = to_mdast(source, &ParseOptions::mdx()).unwrap_err();
+        assert_eq!(*error.rule_id, "end-tag-mismatch");
+    }
 }
