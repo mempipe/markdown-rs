@@ -366,8 +366,13 @@ fn items_end_before_a_blank_line_in_a_block_quote() {
             "b"
         ]
     );
-    // Not when that crosses into a container that closed before the `>`, or
-    // in a footnote, as in the reference.
+    // Also in a footnote in a block quote.
+    assert_eq!(
+        spans("> [^a]: - a\n>"),
+        ["> [^a]: - a\n>", "[^a]: - a\n>", "- a\n>", "- a", "a", "a"]
+    );
+    // Not when its last child is a container, or in a quote in a footnote, as
+    // in the reference.
     assert_eq!(
         spans("> - -\n>"),
         ["> - -\n>", "- -\n>", "- -\n>", "-", "-"]

@@ -256,13 +256,20 @@ impl<'a> CompileContext<'a> {
             Name::GfmFootnoteDefinition | Name::ListItem | Name::ListOrdered | Name::ListUnordered
         ) {
             // An item also ends before the `>` of a blank line in a block
-            // quote, but not in a footnote, whose indent stops the reference.
+            // quote. Not when its last child is a container, which the
+            // reference closes before or after that `>` depending on what
+            // follows, nor in a quote in a footnote, whose indent stops the
+            // reference.
             let events = &self.events;
             let cross_quote = ev.name == Name::ListItem
+                && !matches!(
+                    node.children().and_then(|children| children.last()),
+                    Some(Node::Blockquote(_) | Node::FootnoteDefinition(_) | Node::List(_))
+                )
                 && !event_stack
                     .iter()
-                    .any(|&index| events[index].name == Name::GfmFootnoteDefinition);
-            let mut before_quote = None;
+                    .skip_while(|&&index| events[index].name != Name::GfmFootnoteDefinition)
+                    .any(|&index| events[index].name == Name::BlockQuote);
             let mut index = self.index;
             while index > 0 {
                 let event = &self.events[index - 1];
@@ -273,22 +280,9 @@ impl<'a> CompileContext<'a> {
                         }
                     }
                     Name::SpaceOrTab => {}
-                    Name::BlockQuotePrefix | Name::BlockQuoteMarker if cross_quote => {
-                        before_quote.get_or_insert_with(|| end.clone());
-                    }
+                    Name::BlockQuotePrefix | Name::BlockQuoteMarker if cross_quote => {}
                     // A list looks past its last item.
                     Name::ListItem if event.kind == Kind::Exit => {}
-                    // Do not cross the `>` to a container that closed before
-                    // it: the reference closes such containers inconsistently.
-                    Name::BlockQuote
-                    | Name::GfmFootnoteDefinition
-                    | Name::ListOrdered
-                    | Name::ListUnordered
-                        if event.kind == Kind::Exit && before_quote.is_some() =>
-                    {
-                        end = before_quote.unwrap();
-                        break;
-                    }
                     Name::GfmFootnoteDefinition | Name::ListOrdered | Name::ListUnordered
                         if event.kind == Kind::Exit =>
                     {
