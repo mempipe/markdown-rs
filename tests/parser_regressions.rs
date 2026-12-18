@@ -330,6 +330,18 @@ fn blocks_start_after_their_indent() {
             "c"
         ]
     );
+    assert_eq!(
+        spans(" | a |\n | - |\n | b |"),
+        [
+            "| a |\n | - |\n | b |",
+            "| a |",
+            "| a |",
+            "a",
+            "| b |",
+            "| b |",
+            "b"
+        ]
+    );
     // HTML keeps its indent: it is part of the value.
     assert_eq!(spans(" <div>\n\n a"), [" <div>", "a", "a"]);
 }

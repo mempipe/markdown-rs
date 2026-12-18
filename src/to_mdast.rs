@@ -198,6 +198,9 @@ impl<'a> CompileContext<'a> {
                     | Node::List(_)
                     | Node::ListItem(_)
                     | Node::Paragraph(_)
+                    | Node::Table(_)
+                    | Node::TableCell(_)
+                    | Node::TableRow(_)
                     | Node::ThematicBreak(_)
             ) {
                 // The indent is the first thing in the block, which can be
