@@ -18,6 +18,7 @@ use crate::util::{
     infer::{gfm_table_align, list_item_loose, list_loose},
     mdx_collect::{collect, Result as CollectResult},
     normalize_identifier::normalize_identifier,
+    skip,
     slice::{Position as SlicePosition, Slice},
 };
 use alloc::{
@@ -185,7 +186,35 @@ impl<'a> CompileContext<'a> {
 
     fn tail_push(&mut self, mut child: Node) {
         if child.position().is_none() {
-            child.position_set(Some(position_from_event(&self.events[self.index])));
+            let mut index = self.index;
+
+            // Blocks start after their indent, as in `mdast-util-from-markdown`.
+            if matches!(
+                child,
+                Node::Blockquote(_)
+                    | Node::Definition(_)
+                    | Node::FootnoteDefinition(_)
+                    | Node::Heading(_)
+                    | Node::List(_)
+                    | Node::ListItem(_)
+                    | Node::Paragraph(_)
+                    | Node::ThematicBreak(_)
+            ) {
+                // The indent is the first thing in the block, which can be
+                // nested: a list starts with an item.
+                let mut inside = index + 1;
+                while self.events[inside].kind == Kind::Enter
+                    && self.events[inside].point.index == self.events[index].point.index
+                {
+                    if self.events[inside].name == Name::SpaceOrTab {
+                        index = skip::opt(self.events, inside, &[Name::SpaceOrTab]);
+                        break;
+                    }
+                    inside += 1;
+                }
+            }
+
+            child.position_set(Some(position_from_event(&self.events[index])));
         }
 
         let (tree, stack, event_stack) = self.trees.last_mut().expect("Cannot get tail w/o tree");
@@ -207,9 +236,46 @@ impl<'a> CompileContext<'a> {
 
     fn tail_pop(&mut self) -> Result<(), message::Message> {
         let ev = &self.events[self.index];
-        let end = ev.point.to_unist();
+        let mut end = ev.point.to_unist();
         let (tree, stack, event_stack) = self.trees.last_mut().expect("Cannot get tail w/o tree");
         let node = delve_mut(tree, stack);
+
+        // Containers end before trailing line endings, as in `mdast-util-from-markdown`.
+        if matches!(
+            ev.name,
+            Name::GfmFootnoteDefinition | Name::ListItem | Name::ListOrdered | Name::ListUnordered
+        ) {
+            let mut index = self.index;
+            while index > 0 {
+                let event = &self.events[index - 1];
+                match event.name {
+                    Name::LineEnding | Name::BlankLineEnding => {
+                        if event.kind == Kind::Enter {
+                            end = event.point.to_unist();
+                        }
+                    }
+                    Name::SpaceOrTab => {}
+                    Name::GfmFootnoteDefinition
+                    | Name::ListItem
+                    | Name::ListOrdered
+                    | Name::ListUnordered
+                        if event.kind == Kind::Exit =>
+                    {
+                        // That container is the last child, its end already moved.
+                        if let Some(child) = node.children().and_then(|children| children.last()) {
+                            let child_end = &child.position().unwrap().end;
+                            if child_end.offset < event.point.index {
+                                end = child_end.clone();
+                            }
+                        }
+                        break;
+                    }
+                    _ => break,
+                }
+                index -= 1;
+            }
+        }
+
         let pos = node.position_mut().expect("Cannot pop manually added node");
         pos.end = end;
 
@@ -263,7 +329,7 @@ fn enter(context: &mut CompileContext) -> Result<(), message::Message> {
     match context.events[context.index].name {
         Name::AutolinkEmail
         | Name::AutolinkProtocol
-        | Name::CharacterEscapeValue
+        | Name::CharacterEscape
         | Name::CharacterReference
         | Name::CodeFlowChunk
         | Name::CodeTextData
@@ -343,6 +409,7 @@ fn exit(context: &mut CompileContext) -> Result<(), message::Message> {
     match context.events[context.index].name {
         Name::Autolink
         | Name::BlockQuote
+        | Name::CharacterEscape
         | Name::CharacterReference
         | Name::Definition
         | Name::Emphasis
@@ -360,8 +427,7 @@ fn exit(context: &mut CompileContext) -> Result<(), message::Message> {
         | Name::WikiEmbed => {
             on_exit(context)?;
         }
-        Name::CharacterEscapeValue
-        | Name::CodeFlowChunk
+        Name::CodeFlowChunk
         | Name::CodeTextData
         | Name::Data
         | Name::FrontmatterChunk
@@ -384,6 +450,7 @@ fn exit(context: &mut CompileContext) -> Result<(), message::Message> {
         Name::CharacterReferenceMarkerHexadecimal => {
             on_exit_character_reference_marker_hexadecimal(context);
         }
+        Name::CharacterEscapeValue => on_exit_character_escape_value(context),
         Name::CharacterReferenceValue => on_exit_character_reference_value(context),
         Name::CodeFencedFenceInfo => on_exit_code_fenced_fence_info(context),
         Name::CodeFencedFenceMeta | Name::MathFlowFenceMeta => on_exit_raw_flow_fence_meta(context),
@@ -1048,6 +1115,21 @@ fn on_exit_character_reference_marker_numeric(context: &mut CompileContext) {
     context.character_reference_marker = b'#';
 }
 
+/// Handle [`Exit`][Kind::Exit]:[`CharacterEscapeValue`][Name::CharacterEscapeValue].
+fn on_exit_character_escape_value(context: &mut CompileContext) {
+    let value = Slice::from_position(
+        context.bytes,
+        &SlicePosition::from_exit_event(context.events, context.index),
+    );
+
+    // The text started at the backslash, and ends when the escape exits.
+    if let Node::Text(node) = context.tail_mut() {
+        node.value.push_str(value.as_str());
+    } else {
+        unreachable!("expected text on stack");
+    }
+}
+
 /// Handle [`Exit`][Kind::Exit]:[`CharacterReferenceValue`][Name::CharacterReferenceValue].
 fn on_exit_character_reference_value(context: &mut CompileContext) {
     let slice = Slice::from_position(
@@ -1364,11 +1446,35 @@ fn on_exit_label_text(context: &mut CompileContext) {
     );
     let identifier = normalize_identifier(slice.as_str()).to_lowercase();
 
+    // The label of a reference is its source, not its text: `` [`a`] `` is
+    // labelled `` `a` ``.
+    // Taken per line, to drop what containers put before a line (such as `> `).
+    let mut index = skip::to_back(context.events, context.index - 1, &[Name::LabelText]);
+    let mut start = context.events[index].point.index;
+    let mut source = String::new();
+    while index < context.index {
+        let event = &context.events[index];
+        if event.kind == Kind::Exit && event.name == Name::LineEnding {
+            source.push_str(Slice::from_indices(context.bytes, start, event.point.index).as_str());
+            index = skip::opt(
+                context.events,
+                index + 1,
+                &[Name::SpaceOrTab, Name::BlockQuotePrefix],
+            );
+            start = context.events[index].point.index;
+        } else {
+            index += 1;
+        }
+    }
+    source.push_str(
+        Slice::from_indices(context.bytes, start, context.events[index].point.index).as_str(),
+    );
+
     let reference = context
         .media_reference_stack
         .last_mut()
         .expect("expected reference on media stack");
-    reference.label.clone_from(&label);
+    reference.label = parse_character_reference(&source, true);
     reference.identifier = identifier;
 
     match context.tail_mut() {
@@ -1730,6 +1836,7 @@ fn on_exit_mdx_jsx_tag_attribute_value_literal(context: &mut CompileContext) {
     {
         node.value = Some(AttributeValue::Literal(parse_character_reference(
             &value.to_string(),
+            false,
         )));
     } else {
         unreachable!("expected property")
