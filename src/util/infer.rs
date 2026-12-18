@@ -145,9 +145,11 @@ pub fn list_item_loose(events: &[Event], mut index: usize) -> bool {
                         Name::BlockQuotePrefix,
                     ],
                 );
-                let at_end = events[after].name == Name::ListItem;
+                if events[after].name == Name::ListItem {
+                    return false;
+                }
 
-                if !at_prefix && !at_end {
+                if !at_prefix {
                     return true;
                 }
             }
