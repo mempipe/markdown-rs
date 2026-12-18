@@ -155,12 +155,11 @@ pub fn value_test(marker: u8) -> fn(&u8) -> bool {
 
 /// Decode character references in a string.
 ///
-/// > 👉 **Note**: this currently only supports the 252 named character
-/// > references from HTML 4, as it’s only used for JSX.
-/// >
-/// > If it’s ever needed to support HTML 5 (which is what normal markdown
-/// > uses), a boolean parameter can be added here.
-pub fn parse(value: &str) -> String {
+/// With `markdown: false`, this decodes like JSX: only the 252 named
+/// character references from HTML 4.
+/// With `markdown: true`, this decodes like markdown: the names from HTML 5,
+/// and character escapes too.
+pub fn parse(value: &str, markdown: bool) -> String {
     let bytes = value.as_bytes();
     let mut index = 0;
     let len = bytes.len();
@@ -169,6 +168,18 @@ pub fn parse(value: &str) -> String {
     let mut start = 0;
 
     while index < len {
+        // Character escape: drop the backslash, keep what it escapes.
+        if markdown
+            && bytes[index] == b'\\'
+            && index + 1 < len
+            && bytes[index + 1].is_ascii_punctuation()
+        {
+            result.push_str(&value[start..index]);
+            start = index + 1;
+            index += 2;
+            continue;
+        }
+
         if bytes[index] == b'&' {
             let (marker, value_start) = if index + 1 < len && bytes[index + 1] == b'#' {
                 if index + 2 < len && matches!(bytes[index + 2], b'x' | b'X') {
@@ -197,7 +208,7 @@ pub fn parse(value: &str) -> String {
                 if let Some(decoded) = decode(
                     str::from_utf8(&bytes[value_start..value_end]).unwrap(),
                     marker,
-                    false,
+                    markdown,
                 ) {
                     result.push_str(&value[start..index]);
                     result.push_str(&decoded);

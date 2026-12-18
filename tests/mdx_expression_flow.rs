@@ -295,7 +295,7 @@ fn mdx_expression_flow_gnostic() -> Result<(), message::Message> {
                             position: Some(Position::new(3, 9, 32, 3, 13, 36))
                         })
                     ],
-                    position: Some(Position::new(1, 3, 2, 3, 13, 36))
+                    position: Some(Position::new(1, 4, 3, 3, 13, 36))
                 })],
                 position: Some(Position::new(1, 1, 0, 3, 13, 36))
             })],

@@ -1850,6 +1850,18 @@ normal escape: <a href="https://github.com/github/cmark-gfm/issues/277">https://
     );
 
     assert_eq!(
+        to_html_with_options("a|b\n-|-\n**c**|d\n`e`|f\n_g_|h\ne|i", &Options::gfm())?,
+        "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>c</strong></td>\n<td>d</td>\n</tr>\n<tr>\n<td><code>e</code></td>\n<td>f</td>\n</tr>\n<tr>\n<td><em>g</em></td>\n<td>h</td>\n</tr>\n<tr>\n<td>e</td>\n<td>i</td>\n</tr>\n</tbody>\n</table>",
+        "should support body rows that start like another construct"
+    );
+
+    assert_eq!(
+        to_html_with_options("a|b\n-|-\nc|d\n# e|f\n***", &Options::gfm())?,
+        "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>\n<h1>e|f</h1>\n<hr />",
+        "should end a table at a construct that interrupts it"
+    );
+
+    assert_eq!(
         to_mdast(
             "| none | left | right | center |\n| - | :- | -: | :-: |\n| a |\n| b | c | d | e | f |",
             &ParseOptions::gfm()

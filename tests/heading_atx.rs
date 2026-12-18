@@ -225,6 +225,30 @@ fn heading_atx() -> Result<(), message::Message> {
     );
 
     assert_eq!(
+        to_html("# #a"),
+        "<h1>#a</h1>",
+        "should support a number sign at the start of the content (1)"
+    );
+
+    assert_eq!(
+        to_html("# # a #"),
+        "<h1># a</h1>",
+        "should support a number sign at the start of the content (2)"
+    );
+
+    assert_eq!(
+        to_html("# # #"),
+        "<h1>#</h1>",
+        "should support a sequence as content before a closing sequence"
+    );
+
+    assert_eq!(
+        to_html("# a # #"),
+        "<h1>a #</h1>",
+        "should support a sequence at the end of the content before a closing sequence"
+    );
+
+    assert_eq!(
         to_mdast("## alpha #", &Default::default())?,
         Node::Root(Root {
             children: vec![Node::Heading(Heading {

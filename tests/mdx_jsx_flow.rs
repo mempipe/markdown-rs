@@ -215,9 +215,9 @@ fn mdx_jsx_flow_essence() -> Result<(), message::Message> {
                             }),],
                             position: Some(Position::new(2, 5, 7, 2, 6, 8))
                         })],
-                        position: Some(Position::new(2, 1, 3, 2, 6, 8))
+                        position: Some(Position::new(2, 3, 5, 2, 6, 8))
                     })],
-                    position: Some(Position::new(2, 1, 3, 2, 6, 8))
+                    position: Some(Position::new(2, 3, 5, 2, 6, 8))
                 })],
                 position: Some(Position::new(1, 1, 0, 3, 4, 12))
             })],
