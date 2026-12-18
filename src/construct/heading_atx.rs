@@ -217,58 +217,82 @@ pub fn data(tokenizer: &mut Tokenizer) -> State {
 /// Resolve heading (atx).
 pub fn resolve(tokenizer: &mut Tokenizer) -> Option<Subresult> {
     let mut index = 0;
+    // Whether we’re in a heading, after its opening sequence.
     let mut heading_inside = false;
     let mut data_start: Option<usize> = None;
     let mut data_end: Option<usize> = None;
+    // End of the last sequence: it closes the heading, unless more follows.
+    let mut sequence_end: Option<usize> = None;
 
     while index < tokenizer.events.len() {
         let event = &tokenizer.events[index];
 
-        if event.name == Name::HeadingAtx {
-            if event.kind == Kind::Enter {
-                heading_inside = true;
-            } else {
-                if let Some(start) = data_start {
-                    // If `start` is some, `end` is too.
-                    let end = data_end.unwrap();
+        if event.name == Name::HeadingAtx && event.kind == Kind::Exit {
+            if let (Some(start), Some(end)) = (data_start, data_end) {
+                let start_point = tokenizer.events[start].point.clone();
+                let end_point = tokenizer.events[end].point.clone();
 
-                    tokenizer.map.add(
-                        start,
-                        0,
-                        vec![Event {
+                // Replace everything from the start to the end with one text.
+                tokenizer.map.add(
+                    start,
+                    end - start + 1,
+                    vec![
+                        Event {
                             kind: Kind::Enter,
                             name: Name::HeadingAtxText,
-                            point: tokenizer.events[start].point.clone(),
+                            point: start_point.clone(),
                             link: None,
-                        }],
-                    );
-
-                    // Remove everything between the start and the end.
-                    tokenizer.map.add(start + 1, end - start - 1, vec![]);
-
-                    tokenizer.map.add(
-                        end + 1,
-                        0,
-                        vec![Event {
+                        },
+                        Event {
+                            kind: Kind::Enter,
+                            name: Name::Data,
+                            point: start_point,
+                            link: Some(Link {
+                                previous: None,
+                                next: None,
+                                content: Content::Text,
+                            }),
+                        },
+                        Event {
+                            kind: Kind::Exit,
+                            name: Name::Data,
+                            point: end_point.clone(),
+                            link: None,
+                        },
+                        Event {
                             kind: Kind::Exit,
                             name: Name::HeadingAtxText,
-                            point: tokenizer.events[end].point.clone(),
+                            point: end_point,
                             link: None,
-                        }],
-                    );
-                }
-
-                heading_inside = false;
-                data_start = None;
-                data_end = None;
+                        },
+                    ],
+                );
             }
-        } else if heading_inside && event.name == Name::Data {
+
+            heading_inside = false;
+            data_start = None;
+            data_end = None;
+            sequence_end = None;
+        } else if !heading_inside {
+            heading_inside = event.name == Name::HeadingAtxSequence && event.kind == Kind::Exit;
+        } else if matches!(event.name, Name::Data | Name::HeadingAtxSequence) {
             if event.kind == Kind::Enter {
                 if data_start.is_none() {
                     data_start = Some(index);
                 }
-            } else {
+                // More follows the last sequence, so it’s text:
+                //
+                // ```markdown
+                // > | # # a
+                //       ^
+                // ```
+                if sequence_end.is_some() {
+                    data_end = sequence_end.take();
+                }
+            } else if event.name == Name::Data {
                 data_end = Some(index);
+            } else {
+                sequence_end = Some(index);
             }
         }
 
