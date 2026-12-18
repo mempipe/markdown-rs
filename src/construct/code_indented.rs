@@ -146,7 +146,12 @@ pub fn after(tokenizer: &mut Tokenizer) -> State {
 ///   |     bbb
 /// ```
 pub fn further_start(tokenizer: &mut Tokenizer) -> State {
-    if tokenizer.lazy || tokenizer.pierce {
+    // New containers can pierce into a next line, not into the line of the
+    // code itself.
+    let next_line =
+        matches!(tokenizer.events.last(), Some(event) if event.name == Name::LineEnding);
+
+    if tokenizer.lazy || (tokenizer.pierce && next_line) {
         return State::Nok;
     }
 
