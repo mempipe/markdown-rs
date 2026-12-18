@@ -572,6 +572,32 @@ fn list() -> Result<(), message::Message> {
     );
 
     assert_eq!(
+        to_html("- a\n- b\n\n\nc"),
+        "<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n<p>c</p>",
+        "should not make a list loose when blank lines follow it"
+    );
+
+    assert_eq!(
+        to_html("- a\n  - b\n\n\nc"),
+        "<ul>\n<li>a\n<ul>\n<li>b</li>\n</ul>\n</li>\n</ul>\n<p>c</p>",
+        "should not make a nested list loose when blank lines follow it"
+    );
+
+    assert_eq!(
+        to_html("- a\n\n  b\n\n\nc"),
+        "<ul>\n<li>\n<p>a</p>\n<p>b</p>\n</li>\n</ul>\n<p>c</p>",
+        "should make a list loose when a blank line is between the content of an item"
+    );
+
+    assert!(
+        matches!(
+            &to_mdast("- a\n\n\nb", &Default::default())?.children().unwrap()[0].children().unwrap()[0],
+            Node::ListItem(item) if !item.spread
+        ),
+        "should not spread an item when blank lines follow it in mdast"
+    );
+
+    assert_eq!(
         to_mdast("- ```\n- b", &Default::default())?,
         Node::Root(Root {
             children: vec![Node::List(List {

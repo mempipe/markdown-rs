@@ -4,6 +4,7 @@
 
 use crate::event::{Event, Kind, Name};
 use crate::mdast::AlignKind;
+use crate::util::skip;
 use alloc::{vec, vec::Vec};
 
 /// Figure out if a list is spread or not.
@@ -125,7 +126,28 @@ pub fn list_item_loose(events: &[Event], mut index: usize) -> bool {
                     at_prefix = true;
                 }
 
-                if !at_prefix {
+                // Blank lines at the end of the item:
+                //
+                // ```markdown
+                //   | - a
+                // > | ␊
+                //     ^
+                //   | ␊
+                //   | b
+                // ```
+                let after = skip::opt(
+                    events,
+                    index + 1,
+                    &[
+                        Name::SpaceOrTab,
+                        Name::LineEnding,
+                        Name::BlankLineEnding,
+                        Name::BlockQuotePrefix,
+                    ],
+                );
+                let at_end = events[after].name == Name::ListItem;
+
+                if !at_prefix && !at_end {
                     return true;
                 }
             }
