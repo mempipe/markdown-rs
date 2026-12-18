@@ -271,3 +271,47 @@ fn unfinished_last_line_continues_its_container() {
         );
     }
 }
+
+// The source that each node spans, in document order.
+fn spans(source: &str) -> Vec<&str> {
+    use markdown::mdast::Node;
+    fn walk<'a>(node: &Node, source: &'a str, result: &mut Vec<&'a str>) {
+        for child in node.children().into_iter().flatten() {
+            let position = child.position().unwrap();
+            result.push(&source[position.start.offset..position.end.offset]);
+            walk(child, source, result);
+        }
+    }
+    let mut result = vec![];
+    walk(&to_mdast(source, &dialect()).unwrap(), source, &mut result);
+    result
+}
+
+#[test]
+fn blocks_start_after_their_indent() {
+    assert_eq!(
+        spans(" - a\n - b"),
+        ["- a\n - b", "- a", "a", "a", "- b", "b", "b"]
+    );
+    assert_eq!(
+        spans("  a\n\n  # b\n\n  > c\n\n  [d]: e\n\n  ***"),
+        ["a", "a", "# b", "b", "> c", "c", "c", "[d]: e", "***"]
+    );
+    assert_eq!(
+        spans("- a\n\n   b\n   - c"),
+        [
+            "- a\n\n   b\n   - c",
+            "- a\n\n   b\n   - c",
+            "a",
+            "a",
+            "b",
+            "b",
+            "- c",
+            "- c",
+            "c",
+            "c"
+        ]
+    );
+    // HTML keeps its indent: it is part of the value.
+    assert_eq!(spans(" <div>\n\n a"), [" <div>", "a", "a"]);
+}

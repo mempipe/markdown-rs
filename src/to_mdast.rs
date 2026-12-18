@@ -186,7 +186,35 @@ impl<'a> CompileContext<'a> {
 
     fn tail_push(&mut self, mut child: Node) {
         if child.position().is_none() {
-            child.position_set(Some(position_from_event(&self.events[self.index])));
+            let mut index = self.index;
+
+            // Blocks start after their indent, as in `mdast-util-from-markdown`.
+            if matches!(
+                child,
+                Node::Blockquote(_)
+                    | Node::Definition(_)
+                    | Node::FootnoteDefinition(_)
+                    | Node::Heading(_)
+                    | Node::List(_)
+                    | Node::ListItem(_)
+                    | Node::Paragraph(_)
+                    | Node::ThematicBreak(_)
+            ) {
+                // The indent is the first thing in the block, which can be
+                // nested: a list starts with an item.
+                let mut inside = index + 1;
+                while self.events[inside].kind == Kind::Enter
+                    && self.events[inside].point.index == self.events[index].point.index
+                {
+                    if self.events[inside].name == Name::SpaceOrTab {
+                        index = skip::opt(self.events, inside, &[Name::SpaceOrTab]);
+                        break;
+                    }
+                    inside += 1;
+                }
+            }
+
+            child.position_set(Some(position_from_event(&self.events[index])));
         }
 
         let (tree, stack, event_stack) = self.trees.last_mut().expect("Cannot get tail w/o tree");
