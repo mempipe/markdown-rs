@@ -371,21 +371,27 @@ fn items_end_before_a_blank_line_in_a_block_quote() {
         spans("> [^a]: - a\n>"),
         ["> [^a]: - a\n>", "[^a]: - a\n>", "- a\n>", "- a", "a", "a"]
     );
-    // Not when it ends in a container or indented code, or in a quote in a
-    // footnote, as in the reference.
+    // Not when its last child is a container, or in a quote in a footnote, as
+    // in the reference.
     assert_eq!(
         spans("> - -\n>"),
         ["> - -\n>", "- -\n>", "- -\n>", "-", "-"]
     );
     assert_eq!(spans("> - >\n>"), ["> - >\n>", "- >\n>", "- >\n>", ">"]);
+    // Indented code includes a whitespace-only line as deep as it, the item
+    // ends with it.
     assert_eq!(
         spans("> -     a\n>       \n"),
         [
             "> -     a\n>       ",
             "-     a\n>       ",
             "-     a\n>       ",
-            "    a"
+            "    a\n>       "
         ]
+    );
+    assert_eq!(
+        spans("> -     a\n>\n"),
+        ["> -     a\n>", "-     a\n>", "-     a", "    a"]
     );
     assert_eq!(
         spans("[^a]: > - a\n    >"),
