@@ -371,7 +371,15 @@ pub fn flow_end(tokenizer: &mut Tokenizer) -> State {
         state,
     );
 
-    tokenizer.tokenize_state.document_child_state = Some(state);
+    if tokenizer.current.is_none() {
+        // Finish the last line now: a pending construct (such as `<`) must
+        // settle before we decide which containers this line is in.
+        if let Err(message) = child.flush(state, false) {
+            return State::Error(message);
+        }
+    } else {
+        tokenizer.tokenize_state.document_child_state = Some(state);
+    }
 
     // If we’re in a lazy line, and the previous (lazy or not) line is something
     // that can be lazy, and this line is that too, allow it.
@@ -425,11 +433,8 @@ pub fn flow_end(tokenizer: &mut Tokenizer) -> State {
         }
     }
 
-    // A pending construct (such as '<') can still backtrack during the
-    // final flush. It must see the container boundary for this line.
-    if tokenizer.current.is_some() {
-        child.pierce = false;
-    }
+    // Reset “piercing”.
+    child.pierce = false;
 
     if child.lazy
         && tokenizer.tokenize_state.document_lazy_accepting_before
@@ -476,7 +481,7 @@ fn exit_containers(tokenizer: &mut Tokenizer, phase: &Phase) -> Result<(), messa
     let child = tokenizer.tokenize_state.document_child.as_mut().unwrap();
 
     // Flush if needed.
-    if *phase != Phase::After {
+    if *phase == Phase::Prefix {
         let state = tokenizer
             .tokenize_state
             .document_child_state

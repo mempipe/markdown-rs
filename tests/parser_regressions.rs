@@ -237,3 +237,37 @@ fn email_in_image_title_or_address() {
         }
     }
 }
+
+#[test]
+fn unfinished_last_line_continues_its_container() {
+    use markdown::{to_html, to_html_with_options, Options};
+    // No final line ending: the last line is still a lazy continuation.
+    for (input, expected) in [
+        ("> a\n<a", "<blockquote>\n<p>a\n&lt;a</p>\n</blockquote>"),
+        ("- a\n<", "<ul>\n<li>a\n&lt;</li>\n</ul>"),
+        ("1. a\nb\n--", "<ol>\n<li>a\nb\n--</li>\n</ol>"),
+    ] {
+        assert_eq!(to_html(input), expected, "{input:?}");
+        assert_eq!(
+            to_html(&format!("{input}\n")),
+            format!("{expected}\n"),
+            "a final line ending should not move the last line: {input:?}"
+        );
+    }
+    for (input, expected) in [
+        (
+            "> | a |\n<a b",
+            "<blockquote>\n<p>| a |\n&lt;a b</p>\n</blockquote>",
+        ),
+        (
+            "2. ||\n<a b",
+            "<ol start=\"2\">\n<li>||\n&lt;a b</li>\n</ol>",
+        ),
+    ] {
+        assert_eq!(
+            to_html_with_options(input, &Options::gfm()).unwrap(),
+            expected,
+            "{input:?}"
+        );
+    }
+}

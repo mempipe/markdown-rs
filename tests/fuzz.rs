@@ -69,7 +69,7 @@ fn fuzz() -> Result<(), message::Message> {
 
     assert_eq!(
         to_html_with_options("> x\n``", &Options::gfm()),
-        Ok("<blockquote>\n<p>x</p>\n</blockquote>\n<p>``</p>".into()),
+        Ok("<blockquote>\n<p>x\n``</p>\n</blockquote>".into()),
         "7: lazy container lines almost starting fenced code (GH-19)"
     );
 
