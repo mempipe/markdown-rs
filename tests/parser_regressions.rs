@@ -366,6 +366,24 @@ fn items_end_before_a_blank_line_in_a_block_quote() {
             "b"
         ]
     );
+    // Not when that crosses into a container that closed before the `>`, or
+    // in a footnote, as in the reference.
+    assert_eq!(
+        spans("> - -\n>"),
+        ["> - -\n>", "- -\n>", "- -\n>", "-", "-"]
+    );
+    assert_eq!(spans("> - >\n>"), ["> - >\n>", "- >\n>", "- >\n>", ">"]);
+    assert_eq!(
+        spans("[^a]: > - a\n    >"),
+        [
+            "[^a]: > - a\n    >",
+            "> - a\n    >",
+            "- a\n    >",
+            "- a\n    >",
+            "a",
+            "a"
+        ]
+    );
 }
 
 #[test]
@@ -373,6 +391,10 @@ fn unclosed_code_ends_with_its_item() {
     assert_eq!(
         spans("- ~~~\n  a\n\nb"),
         ["- ~~~\n  a\n", "- ~~~\n  a\n", "~~~\n  a\n", "b", "b"]
+    );
+    assert_eq!(
+        spans("- <!--\n  a\n\nb"),
+        ["- <!--\n  a\n", "- <!--\n  a\n", "<!--\n  a\n", "b", "b"]
     );
 }
 
