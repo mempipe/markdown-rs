@@ -3537,7 +3537,8 @@ impl Point {
         unist::Point {
             line: self.line,
             column: self.column,
-            offset: self.index,
+            // A point in a tab is after the tab in the source.
+            offset: self.index + usize::from(self.vs > 0),
         }
     }
 

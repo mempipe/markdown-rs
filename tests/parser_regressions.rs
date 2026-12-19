@@ -407,6 +407,14 @@ fn items_end_before_a_blank_line_in_a_block_quote() {
 }
 
 #[test]
+fn a_point_in_a_tab_is_after_it() {
+    assert_eq!(
+        spans(">\t -\n>\t\t\t-"),
+        [">\t -\n>\t\t\t-", "-\n>\t\t\t-", "-\n>\t\t\t-", "\t-"]
+    );
+}
+
+#[test]
 fn footnotes_leave_the_whitespace_of_a_blank_line_to_their_content() {
     assert_eq!(
         spans("> [^a]: -     a\n>       \n> b"),
