@@ -71,9 +71,11 @@ impl<'a> Slice<'a> {
         let mut end = position.end.index;
 
         // If we have virtual spaces before, it means we are past the actual
-        // character at that index, and those virtual spaces.
+        // character at that index, and those virtual spaces: what is left
+        // of that tab is the rest up to the next tab stop.
         if before > 0 {
-            before = TAB_SIZE - before;
+            let tab_column = position.start.column - before;
+            before = TAB_SIZE - (tab_column - 1) % TAB_SIZE - before;
             start += 1;
         }
 

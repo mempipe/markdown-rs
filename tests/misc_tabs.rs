@@ -299,4 +299,16 @@ fn tabs_virtual_spaces() {
         "<ul>\n<li>\n<ol>\n<li>a</li>\n</ol>\n</li>\n</ul>",
         "should not include the rest of a tab in a container prefix in a paragraph"
     );
+
+    assert_eq!(
+        to_html(">\t-\n>        \ta"),
+        "<blockquote>\n<ul>\n<li>\n<pre><code>  a\n</code></pre>\n</li>\n</ul>\n</blockquote>",
+        "should count the rest of a tab in indented code to the next tab stop"
+    );
+
+    assert_eq!(
+        to_html(">\t~~~\n>\t a\n>\t~~~"),
+        "<blockquote>\n<pre><code> a\n</code></pre>\n</blockquote>",
+        "should count the rest of a tab before a fence to the next tab stop"
+    );
 }
