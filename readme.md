@@ -13,6 +13,19 @@
 
 CommonMark compliant markdown parser in Rust with ASTs and extensions.
 
+> [!NOTE]
+> **This is a fork of [`wooorm/markdown-rs`][repo], kept for [Mempipe](https://github.com/mempipe)'s own use.**
+>
+> We mostly fix correctness here: places where the output differs from
+> [micromark][] or [`mdast-util-from-markdown`][mdast-util-from-markdown],
+> found while using it in Mempipe. Each fix comes with tests.
+>
+> We plan to replace it with our own lexer and parser eventually. Until then we
+> keep fixing it for as long as Mempipe uses it, but we don't plan new features
+> or work beyond what Mempipe needs. For general use, prefer the upstream crate.
+>
+> Issues found in this fork are tracked [here](https://github.com/mempipe/markdown-rs/issues).
+
 ## Feature highlights
 
 * [x] **[compliant][commonmark]**
