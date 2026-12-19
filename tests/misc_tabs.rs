@@ -284,9 +284,37 @@ fn tabs_virtual_spaces() {
 
     assert_eq!(
         to_html("-\ta\n\n\tb"),
-        "<ul>\n<li>\n<p>a</p>\n<p>\tb</p>\n</li>\n</ul>",
-        // To do: CM.js does not output the tab before `b`. See if that makes sense?
-        // "<ul>\n<li>\n<p>a</p>\n<p>b</p>\n</li>\n</ul>",
+        "<ul>\n<li>\n<p>a</p>\n<p>b</p>\n</li>\n</ul>",
         "should support a part of a tab as a container, and the rest of a tab as flow"
+    );
+
+    assert_eq!(
+        to_html("-\t-     a\n        b"),
+        "<ul>\n<li>\n<ul>\n<li>\n<pre><code>a\n</code></pre>\nb</li>\n</ul>\n</li>\n</ul>",
+        "should count a tab after a list item marker to the next tab stop"
+    );
+
+    assert_eq!(
+        to_html("-\t1.\n      \ta"),
+        "<ul>\n<li>\n<ol>\n<li>a</li>\n</ol>\n</li>\n</ul>",
+        "should not include the rest of a tab in a container prefix in a paragraph"
+    );
+
+    assert_eq!(
+        to_html(">\t-\n>        \ta"),
+        "<blockquote>\n<ul>\n<li>\n<pre><code>  a\n</code></pre>\n</li>\n</ul>\n</blockquote>",
+        "should count the rest of a tab in indented code to the next tab stop"
+    );
+
+    assert_eq!(
+        to_html(">\t~~~\n>\t a\n>\t~~~"),
+        "<blockquote>\n<pre><code> a\n</code></pre>\n</blockquote>",
+        "should count the rest of a tab before a fence to the next tab stop"
+    );
+
+    assert_eq!(
+        to_html("> - -\n>     \t~~~\n>       a\n>      ~~~"),
+        "<blockquote>\n<ul>\n<li>\n<ul>\n<li>\n<pre><code>a\n</code></pre>\n</li>\n</ul>\n</li>\n</ul>\n</blockquote>",
+        "should count a tab before a fence to the next tab stop"
     );
 }

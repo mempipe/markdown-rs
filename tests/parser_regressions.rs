@@ -330,8 +330,130 @@ fn blocks_start_after_their_indent() {
             "c"
         ]
     );
+    assert_eq!(
+        spans(" | a |\n | - |\n | b |"),
+        [
+            "| a |\n | - |\n | b |",
+            "| a |",
+            "| a |",
+            "a",
+            "| b |",
+            "| b |",
+            "b"
+        ]
+    );
     // HTML keeps its indent: it is part of the value.
     assert_eq!(spans(" <div>\n\n a"), [" <div>", "a", "a"]);
+}
+
+#[test]
+fn items_end_before_a_blank_line_in_a_block_quote() {
+    // The list still ends after the `>`.
+    assert_eq!(
+        spans("> - a\n>\n> b"),
+        ["> - a\n>\n> b", "- a\n>", "- a", "a", "a", "b", "b"]
+    );
+    assert_eq!(
+        spans("> - a\n>\n> - b"),
+        [
+            "> - a\n>\n> - b",
+            "- a\n>\n> - b",
+            "- a",
+            "a",
+            "a",
+            "- b",
+            "b",
+            "b"
+        ]
+    );
+    // Also in a footnote in a block quote.
+    assert_eq!(
+        spans("> [^a]: - a\n>"),
+        ["> [^a]: - a\n>", "[^a]: - a\n>", "- a\n>", "- a", "a", "a"]
+    );
+    // Not when its last child is a container, or in a quote in a footnote, as
+    // in the reference.
+    assert_eq!(
+        spans("> - -\n>"),
+        ["> - -\n>", "- -\n>", "- -\n>", "-", "-"]
+    );
+    assert_eq!(spans("> - >\n>"), ["> - >\n>", "- >\n>", "- >\n>", ">"]);
+    // Indented code includes a whitespace-only line as deep as it, the item
+    // ends with it.
+    assert_eq!(
+        spans("> -     a\n>       \n"),
+        [
+            "> -     a\n>       ",
+            "-     a\n>       ",
+            "-     a\n>       ",
+            "    a\n>       "
+        ]
+    );
+    assert_eq!(
+        spans("> -     a\n>\n"),
+        ["> -     a\n>", "-     a\n>", "-     a", "    a"]
+    );
+    assert_eq!(
+        spans("[^a]: > - a\n    >"),
+        [
+            "[^a]: > - a\n    >",
+            "> - a\n    >",
+            "- a\n    >",
+            "- a\n    >",
+            "a",
+            "a"
+        ]
+    );
+}
+
+#[test]
+fn a_point_in_a_tab_is_after_it() {
+    assert_eq!(
+        spans(">\t -\n>\t\t\t-"),
+        [">\t -\n>\t\t\t-", "-\n>\t\t\t-", "-\n>\t\t\t-", "\t-"]
+    );
+}
+
+#[test]
+fn trimmed_whitespace_counts_tabs_to_the_next_tab_stop() {
+    // Columns after a tab follow tab stops here (see #21).
+    let tree = to_mdast("[a]: b\n \tc", &dialect()).unwrap();
+    let paragraph = &tree.children().unwrap()[1];
+    assert_eq!(paragraph.position().unwrap().start.column, 5);
+}
+
+#[test]
+fn the_rest_of_a_tab_in_code_is_spaces() {
+    let tree = to_mdast(">\t -\n>\t\t\t-", &dialect()).unwrap();
+    assert_eq!(tree.to_string(), " -");
+}
+
+#[test]
+fn footnotes_leave_the_whitespace_of_a_blank_line_to_their_content() {
+    assert_eq!(
+        spans("> [^a]: -     a\n>       \n> b"),
+        [
+            "> [^a]: -     a\n>       \n> b",
+            "[^a]: -     a\n>       ",
+            "-     a\n>       ",
+            "-     a\n>       ",
+            "    a\n>       ",
+            "b",
+            "b"
+        ]
+    );
+}
+
+#[test]
+fn unclosed_code_ends_with_its_item() {
+    assert_eq!(
+        spans("- ~~~\n  a\n\nb"),
+        ["- ~~~\n  a\n", "- ~~~\n  a\n", "~~~\n  a\n", "b", "b"]
+    );
+    assert_eq!(
+        spans("- <!--\n  a\n\nb"),
+        ["- <!--\n  a\n", "- <!--\n  a\n", "<!--\n  a\n", "b", "b"]
+    );
 }
 
 #[test]

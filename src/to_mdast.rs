@@ -28,7 +28,7 @@ use alloc::{
     vec,
     vec::Vec,
 };
-use core::str;
+use core::{iter, str};
 
 /// A reference to something.
 #[derive(Debug)]
@@ -198,6 +198,9 @@ impl<'a> CompileContext<'a> {
                     | Node::List(_)
                     | Node::ListItem(_)
                     | Node::Paragraph(_)
+                    | Node::Table(_)
+                    | Node::TableCell(_)
+                    | Node::TableRow(_)
                     | Node::ThematicBreak(_)
             ) {
                 // The indent is the first thing in the block, which can be
@@ -240,11 +243,33 @@ impl<'a> CompileContext<'a> {
         let (tree, stack, event_stack) = self.trees.last_mut().expect("Cannot get tail w/o tree");
         let node = delve_mut(tree, stack);
 
+        // Unclosed code, math, or HTML can exit after the container it is in.
+        if let Some(next) = self.events.get(self.index + 1) {
+            if next.point.index < ev.point.index {
+                end = next.point.to_unist();
+            }
+        }
+
         // Containers end before trailing line endings, as in `mdast-util-from-markdown`.
         if matches!(
             ev.name,
             Name::GfmFootnoteDefinition | Name::ListItem | Name::ListOrdered | Name::ListUnordered
         ) {
+            // An item also ends before the `>` of a blank line in a block
+            // quote. Not when its last child is a container, which the
+            // reference closes before or after that `>` depending on what
+            // follows, nor in a quote in a footnote, whose indent stops the
+            // reference.
+            let events = &self.events;
+            let cross_quote = ev.name == Name::ListItem
+                && !matches!(
+                    node.children().and_then(|children| children.last()),
+                    Some(Node::Blockquote(_) | Node::FootnoteDefinition(_) | Node::List(_))
+                )
+                && !event_stack
+                    .iter()
+                    .skip_while(|&&index| events[index].name != Name::GfmFootnoteDefinition)
+                    .any(|&index| events[index].name == Name::BlockQuote);
             let mut index = self.index;
             while index > 0 {
                 let event = &self.events[index - 1];
@@ -255,16 +280,16 @@ impl<'a> CompileContext<'a> {
                         }
                     }
                     Name::SpaceOrTab => {}
-                    Name::GfmFootnoteDefinition
-                    | Name::ListItem
-                    | Name::ListOrdered
-                    | Name::ListUnordered
+                    Name::BlockQuotePrefix | Name::BlockQuoteMarker if cross_quote => {}
+                    // A list looks past its last item.
+                    Name::ListItem if event.kind == Kind::Exit => {}
+                    Name::GfmFootnoteDefinition | Name::ListOrdered | Name::ListUnordered
                         if event.kind == Kind::Exit =>
                     {
-                        // That container is the last child, its end already moved.
+                        // The last child already ends before line endings.
                         if let Some(child) = node.children().and_then(|children| children.last()) {
                             let child_end = &child.position().unwrap().end;
-                            if child_end.offset < event.point.index {
+                            if child_end.offset < event.point.to_unist().offset {
                                 end = child_end.clone();
                             }
                         }
@@ -1265,7 +1290,10 @@ fn on_exit_data(context: &mut CompileContext) -> Result<(), message::Message> {
         &SlicePosition::from_exit_event(context.events, context.index),
     );
     if let Node::Text(text) = context.tail_mut() {
+        // The rest of a partly used tab is spaces, as in HTML.
+        text.value.extend(iter::repeat(' ').take(value.before));
         text.value.push_str(value.as_str());
+        text.value.extend(iter::repeat(' ').take(value.after));
     } else {
         unreachable!("expected text on stack");
     }
@@ -1889,7 +1917,7 @@ fn on_exit_resource_title_string(context: &mut CompileContext) {
 
 /// Create a position from an event.
 fn position_from_event(event: &Event) -> Position {
-    let end = Point::new(event.point.line, event.point.column, event.point.index);
+    let end = event.point.to_unist();
     Position {
         start: end.clone(),
         end,

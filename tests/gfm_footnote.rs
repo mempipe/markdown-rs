@@ -15,6 +15,17 @@ fn gfm_footnote() -> Result<(), message::Message> {
     );
 
     assert_eq!(
+        to_mdast("[^a]:\n        a\n      \n        b", &ParseOptions::gfm())?
+            .children()
+            .and_then(|children| children.first())
+            .and_then(|node| node.children())
+            .and_then(|children| children.first())
+            .map(|node| node.to_string()),
+        Some("a\n  \nb".into()),
+        "should leave the whitespace of a blank line in a footnote definition to its content"
+    );
+
+    assert_eq!(
         to_html_with_options("A call.[^a]\n\n[^a]: whatevs", &Options::gfm())?,
         "<p>A call.<sup><a href=\"#user-content-fn-a\" id=\"user-content-fnref-a\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup></p>
 <section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\">Footnotes</h2>
