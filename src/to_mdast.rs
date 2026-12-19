@@ -289,7 +289,7 @@ impl<'a> CompileContext<'a> {
                         // The last child already ends before line endings.
                         if let Some(child) = node.children().and_then(|children| children.last()) {
                             let child_end = &child.position().unwrap().end;
-                            if child_end.offset < event.point.index {
+                            if child_end.offset < event.point.to_unist().offset {
                                 end = child_end.clone();
                             }
                         }
