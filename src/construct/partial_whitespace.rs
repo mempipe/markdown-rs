@@ -62,7 +62,7 @@
 use crate::event::{Event, Kind, Name};
 use crate::tokenizer::Tokenizer;
 use crate::util::{
-    constant::HARD_BREAK_PREFIX_SIZE_MIN,
+    constant::{HARD_BREAK_PREFIX_SIZE_MIN, TAB_SIZE},
     slice::{Position, Slice},
 };
 use alloc::vec;
@@ -192,6 +192,13 @@ fn trim_data(
         if index > 0 || slice.before > 0 {
             let enter_point = tokenizer.events[exit_index - 1].point.clone();
             let mut exit_point = enter_point.clone();
+            // The data starts in a tab whose first columns are in a container
+            // prefix, and the slice starts after that tab.
+            if exit_point.vs > 0 {
+                let tab_column = exit_point.column - exit_point.vs;
+                exit_point.column = tab_column + TAB_SIZE - (tab_column - 1) % TAB_SIZE;
+                exit_point.index += 1;
+            }
             exit_point.index += index;
             exit_point.column += index;
             exit_point.vs = 0;

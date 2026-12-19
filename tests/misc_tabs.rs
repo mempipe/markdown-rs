@@ -293,4 +293,10 @@ fn tabs_virtual_spaces() {
         "<ul>\n<li>\n<ul>\n<li>\n<pre><code>a\n</code></pre>\nb</li>\n</ul>\n</li>\n</ul>",
         "should count a tab after a list item marker to the next tab stop"
     );
+
+    assert_eq!(
+        to_html("-\t1.\n      \ta"),
+        "<ul>\n<li>\n<ol>\n<li>a</li>\n</ol>\n</li>\n</ul>",
+        "should not include the rest of a tab in a container prefix in a paragraph"
+    );
 }
