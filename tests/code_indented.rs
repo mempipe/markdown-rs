@@ -21,6 +21,12 @@ fn code_indented() -> Result<(), message::Message> {
     );
 
     assert_eq!(
+        to_html(">     a\n>     b"),
+        "<blockquote>\n<pre><code>a\nb\n</code></pre>\n</blockquote>",
+        "should continue indented code that starts on the line of a block quote"
+    );
+
+    assert_eq!(
         to_html("  - foo\n\n    bar"),
         "<ul>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ul>",
         "should prefer list item content over indented code (1)"
