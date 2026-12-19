@@ -415,6 +415,14 @@ fn a_point_in_a_tab_is_after_it() {
 }
 
 #[test]
+fn trimmed_whitespace_counts_tabs_to_the_next_tab_stop() {
+    // Columns after a tab follow tab stops here (see #21).
+    let tree = to_mdast("[a]: b\n \tc", &dialect()).unwrap();
+    let paragraph = &tree.children().unwrap()[1];
+    assert_eq!(paragraph.position().unwrap().start.column, 5);
+}
+
+#[test]
 fn the_rest_of_a_tab_in_code_is_spaces() {
     let tree = to_mdast(">\t -\n>\t\t\t-", &dialect()).unwrap();
     assert_eq!(tree.to_string(), " -");
