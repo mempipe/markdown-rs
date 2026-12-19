@@ -440,8 +440,8 @@ pub fn complete_attribute_name_before(tokenizer: &mut Tokenizer) -> State {
             tokenizer.consume();
             State::Next(StateName::HtmlFlowCompleteEnd)
         }
-        // ASCII alphanumerical and `:` and `_`.
-        Some(b'0'..=b'9' | b':' | b'A'..=b'Z' | b'_' | b'a'..=b'z') => {
+        // ASCII alphabetical and `:` and `_`.
+        Some(b':' | b'A'..=b'Z' | b'_' | b'a'..=b'z') => {
             tokenizer.consume();
             State::Next(StateName::HtmlFlowCompleteAttributeName)
         }

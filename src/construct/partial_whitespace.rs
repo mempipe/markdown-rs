@@ -191,9 +191,10 @@ fn trim_data(
 
         if index > 0 || slice.before > 0 {
             let enter_point = tokenizer.events[exit_index - 1].point.clone();
-            let mut exit_point = enter_point.clone();
-            exit_point.index += index;
-            exit_point.column += index;
+            // When the data starts in a tab whose first columns are in a
+            // container prefix, the slice starts after that tab.
+            let start = enter_point.index + usize::from(enter_point.vs > 0);
+            let mut exit_point = enter_point.shift_to(tokenizer.parse_state.bytes, start + index);
             exit_point.vs = 0;
 
             tokenizer.map.add(

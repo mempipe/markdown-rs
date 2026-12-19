@@ -384,26 +384,12 @@ pub fn whitespace_after(tokenizer: &mut Tokenizer) -> State {
 ///     ^
 /// ```
 pub fn cont_start(tokenizer: &mut Tokenizer) -> State {
+    // A blank line leaves its whitespace to the content, as in micromark.
     tokenizer.check(
-        State::Next(StateName::GfmFootnoteDefinitionContBlank),
+        State::Ok,
         State::Next(StateName::GfmFootnoteDefinitionContFilled),
     );
     State::Retry(StateName::BlankLineStart)
-}
-
-/// Start of footnote definition continuation, at a blank line.
-///
-/// ```markdown
-///   | [^a]: b
-/// > | ␠␠␊
-///     ^
-/// ```
-pub fn cont_blank(tokenizer: &mut Tokenizer) -> State {
-    if matches!(tokenizer.current, Some(b'\t' | b' ')) {
-        State::Retry(space_or_tab_min_max(tokenizer, 0, TAB_SIZE))
-    } else {
-        State::Ok
-    }
 }
 
 /// Start of footnote definition continuation, at a filled line.
