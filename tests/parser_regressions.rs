@@ -407,6 +407,22 @@ fn items_end_before_a_blank_line_in_a_block_quote() {
 }
 
 #[test]
+fn footnotes_leave_the_whitespace_of_a_blank_line_to_their_content() {
+    assert_eq!(
+        spans("> [^a]: -     a\n>       \n> b"),
+        [
+            "> [^a]: -     a\n>       \n> b",
+            "[^a]: -     a\n>       ",
+            "-     a\n>       ",
+            "-     a\n>       ",
+            "    a\n>       ",
+            "b",
+            "b"
+        ]
+    );
+}
+
+#[test]
 fn unclosed_code_ends_with_its_item() {
     assert_eq!(
         spans("- ~~~\n  a\n\nb"),

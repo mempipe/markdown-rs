@@ -398,12 +398,9 @@ pub fn cont_start(tokenizer: &mut Tokenizer) -> State {
 /// > | ␠␠␊
 ///     ^
 /// ```
-pub fn cont_blank(tokenizer: &mut Tokenizer) -> State {
-    if matches!(tokenizer.current, Some(b'\t' | b' ')) {
-        State::Retry(space_or_tab_min_max(tokenizer, 0, TAB_SIZE))
-    } else {
-        State::Ok
-    }
+pub fn cont_blank(_tokenizer: &mut Tokenizer) -> State {
+    // Leave the whitespace to the content, as micromark does.
+    State::Ok
 }
 
 /// Start of footnote definition continuation, at a filled line.
