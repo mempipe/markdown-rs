@@ -311,4 +311,10 @@ fn tabs_virtual_spaces() {
         "<blockquote>\n<pre><code> a\n</code></pre>\n</blockquote>",
         "should count the rest of a tab before a fence to the next tab stop"
     );
+
+    assert_eq!(
+        to_html("> - -\n>     \t~~~\n>       a\n>      ~~~"),
+        "<blockquote>\n<ul>\n<li>\n<ul>\n<li>\n<pre><code>a\n</code></pre>\n</li>\n</ul>\n</li>\n</ul>\n</blockquote>",
+        "should count a tab before a fence to the next tab stop"
+    );
 }
