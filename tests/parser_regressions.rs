@@ -415,6 +415,12 @@ fn a_point_in_a_tab_is_after_it() {
 }
 
 #[test]
+fn the_rest_of_a_tab_in_code_is_spaces() {
+    let tree = to_mdast(">\t -\n>\t\t\t-", &dialect()).unwrap();
+    assert_eq!(tree.to_string(), " -");
+}
+
+#[test]
 fn footnotes_leave_the_whitespace_of_a_blank_line_to_their_content() {
     assert_eq!(
         spans("> [^a]: -     a\n>       \n> b"),

@@ -28,7 +28,7 @@ use alloc::{
     vec,
     vec::Vec,
 };
-use core::str;
+use core::{iter, str};
 
 /// A reference to something.
 #[derive(Debug)]
@@ -1290,7 +1290,10 @@ fn on_exit_data(context: &mut CompileContext) -> Result<(), message::Message> {
         &SlicePosition::from_exit_event(context.events, context.index),
     );
     if let Node::Text(text) = context.tail_mut() {
+        // The rest of a partly used tab is spaces, as in HTML.
+        text.value.extend(iter::repeat(' ').take(value.before));
         text.value.push_str(value.as_str());
+        text.value.extend(iter::repeat(' ').take(value.after));
     } else {
         unreachable!("expected text on stack");
     }
