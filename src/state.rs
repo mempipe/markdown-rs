@@ -184,7 +184,6 @@ pub enum Name {
     GfmFootnoteDefinitionLabelAfter,
     GfmFootnoteDefinitionWhitespaceAfter,
     GfmFootnoteDefinitionContStart,
-    GfmFootnoteDefinitionContBlank,
     GfmFootnoteDefinitionContFilled,
 
     GfmLabelStartFootnoteStart,
@@ -651,7 +650,6 @@ pub fn call(tokenizer: &mut Tokenizer, name: Name) -> State {
             construct::gfm_footnote_definition::whitespace_after
         }
         Name::GfmFootnoteDefinitionContStart => construct::gfm_footnote_definition::cont_start,
-        Name::GfmFootnoteDefinitionContBlank => construct::gfm_footnote_definition::cont_blank,
         Name::GfmFootnoteDefinitionContFilled => construct::gfm_footnote_definition::cont_filled,
 
         Name::GfmLabelStartFootnoteStart => construct::gfm_label_start_footnote::start,
