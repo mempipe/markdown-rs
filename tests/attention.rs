@@ -838,6 +838,36 @@ fn attention() -> Result<(), message::Message> {
     );
 
     assert_eq!(
+        to_html("a****b c** d*  e**"),
+        "<p>a*<strong><em>b c** d</em>  e</strong></p>",
+        "should match what is left of a partly used opening sequence"
+    );
+
+    assert_eq!(
+        to_html("*a b*****c d** e** f**"),
+        "<p><em>a b*<strong><strong>c d</strong> e</strong> f</em>*</p>",
+        "should keep sequences that can also close apart from those that cannot"
+    );
+
+    assert_eq!(
+        to_html("*a [*b](c) d*"),
+        "<p><em>a <a href=\"c\">*b</a> d</em></p>",
+        "should match around a link with an opening sequence in it"
+    );
+
+    assert_eq!(
+        to_html("*a [b*](c) d*"),
+        "<p><em>a <a href=\"c\">b*</a> d</em></p>",
+        "should match around a link with a closing sequence in it"
+    );
+
+    assert_eq!(
+        to_html("[*a](b) [c*](d)"),
+        "<p><a href=\"b\">*a</a> <a href=\"d\">c*</a></p>",
+        "should not match across links"
+    );
+
+    assert_eq!(
         to_mdast("a *alpha* b **bravo** c.", &Default::default())?,
         Node::Root(Root {
             children: vec![Node::Paragraph(Paragraph {
