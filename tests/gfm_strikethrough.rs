@@ -32,6 +32,12 @@ fn gfm_strikethrough() -> Result<(), message::Message> {
     );
 
     assert_eq!(
+        to_html_with_options("~a ~~b ~~~~c d~", &Options::gfm())?,
+        "<p><del>a ~~b ~~~~c d</del></p>",
+        "should match around sequences of other sizes"
+    );
+
+    assert_eq!(
         to_html_with_options("a ~~~b~~~", &Options::gfm())?,
         "<p>a ~~~b~~~</p>",
         "should not support strikethrough w/ three tildes"
