@@ -844,6 +844,12 @@ fn attention() -> Result<(), message::Message> {
     );
 
     assert_eq!(
+        to_html("**a **b c* d**e"),
+        "<p><strong>a *<em>b c</em> d</strong>e</p>",
+        "should match around what is left of a partly used opening sequence"
+    );
+
+    assert_eq!(
         to_html("*a b*****c d** e** f**"),
         "<p><em>a b*<strong><strong>c d</strong> e</strong> f</em>*</p>",
         "should keep sequences that can also close apart from those that cannot"

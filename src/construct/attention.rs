@@ -197,11 +197,13 @@ pub fn resolve(tokenizer: &mut Tokenizer) -> Option<Subresult> {
     }
 
     // Mark remaining sequences as data.
-    for sequence in &sequences {
-        if sequence.size > 0 {
-            tokenizer.events[sequence.index].name = Name::Data;
-            tokenizer.events[sequence.index + 1].name = Name::Data;
-        }
+    // Events of fully used sequences are changed too, but those are removed.
+    let mut index = 0;
+    while index < sequences.len() {
+        let sequence = &sequences[index];
+        tokenizer.events[sequence.index].name = Name::Data;
+        tokenizer.events[sequence.index + 1].name = Name::Data;
+        index += 1;
     }
 
     tokenizer.map.consume(&mut tokenizer.events);
